@@ -42,7 +42,7 @@ async function checkDatabase(connectionString) {
   const { Client } = await import("pg");
   const client = new Client({
     connectionString,
-    ssl: { rejectUnauthorized: false },
+    ssl: { rejectUnauthorized: true },
     connectionTimeoutMillis: 10000
   });
   try {
