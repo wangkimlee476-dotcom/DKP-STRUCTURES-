@@ -302,7 +302,7 @@ app.patch("/api/admin/contributions/:id/reject",admin,route(async(req,res)=>{con
 app.get("/api/admin/contributions",admin,route(async(req,res)=>{const r=await pool.query("SELECT c.id,c.amount,c.currency,c.reference,c.payment_method,c.customer_service_note,c.status,c.created_at,c.verified_at,c.admin_note,u.supporter_id,u.full_name,u.email,u.country FROM contributions c JOIN users u ON u.id=c.user_id ORDER BY CASE c.status WHEN 'pending' THEN 0 WHEN 'verified' THEN 1 ELSE 2 END,c.id DESC LIMIT 500");res.json({contributions:r.rows.map(x=>({...x,amount:Number(x.amount)}))});}));
 app.get("/api/admin/audit-logs",admin,route(async(req,res)=>res.json({logs:(await pool.query("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 500")).rows})));
 app.use("/api",(req,res)=>res.status(404).json({error:"API route not found."}));if(!cloudflareWorker)app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
-app.use((err,req,res,next)=>{console.error("Request failed:",{path:req.path,method:req.method,message:err?.message,code:err?.code});if(res.headersSent)return next(err);res.status(500).json({error:"An unexpected server error occurred.",diagnostic:{path:req.path,message:String(err?.message||"Unknown error").slice(0,240),code:err?.code||null}});});
+app.use((err,req,res,next)=>{console.error("Request failed:",{path:req.path,method:req.method,message:err?.message,code:err?.code});if(res.headersSent)return next(err);res.status(500).json({error:"An unexpected server error occurred."});});
 async function init(){
  if(cloudflareWorker){
   const requiredTables=["users","contributions","support_requests","audit_logs","user_sessions","password_reset_tokens","announcements","announcement_comments","complaints","referrals"];
