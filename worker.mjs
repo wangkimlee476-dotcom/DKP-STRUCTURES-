@@ -4,6 +4,23 @@ import { httpServerHandler } from "cloudflare:node";
 let appReady;
 let databaseInitPromise;
 
+function withSecurityHeaders(response, request, isApi = false) {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (new URL(request.url).protocol === "https:") {
+    headers.set("Strict-Transport-Security", "max-age=15552000");
+  }
+  if (isApi) headers.set("Cache-Control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 async function initializeDatabase(init) {
   if (!databaseInitPromise) {
     databaseInitPromise = init().catch(error => {
@@ -114,19 +131,19 @@ export default {
 
     if (!isApi && (request.method === "GET" || request.method === "HEAD")) {
       try {
-        return await serveAsset(request, env);
+        return withSecurityHeaders(await serveAsset(request, env), request);
       } catch (error) {
         console.error("DKP Structures asset serving failed:", error);
-        return Response.json({ error: "Website assets could not be served." }, { status: 500 });
+        return withSecurityHeaders(Response.json({ error: "Website assets could not be served." }, { status: 500 }), request);
       }
     }
-    if (!isApi) return new Response("Not found", { status: 404 });
+    if (!isApi) return withSecurityHeaders(new Response("Not found", { status: 404 }), request);
 
     if (!env.HYPERDRIVE?.connectionString) {
-      return Response.json({ error: "The database connection is not configured yet." }, { status: 503 });
+      return withSecurityHeaders(Response.json({ error: "The database connection is not configured yet." }, { status: 503 }), request, true);
     }
     if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
-      return Response.json({ error: "The session secret is not configured correctly." }, { status: 503 });
+      return withSecurityHeaders(Response.json({ error: "The service is temporarily unavailable." }, { status: 503 }), request, true);
     }
 
     // Keep health diagnostics independent from Express startup so a failed
@@ -137,13 +154,13 @@ export default {
         await withWorkerDatabase(env.HYPERDRIVE.connectionString, async () => {
           await initializeDatabase(init);
         });
-        return Response.json({
+        return withSecurityHeaders(Response.json({
           ok: true,
           service: "DKP Structures API",
           database: "PostgreSQL",
           runtime: "Cloudflare Workers",
           schema: "ready"
-        });
+        }), request, true);
       } catch (error) {
         console.error("DKP Structures database health check failed:", {
           name: error?.name || "Error",
@@ -151,10 +168,10 @@ export default {
           code: error?.code || null,
           stack: error?.stack || "No stack trace available"
         });
-        return Response.json(
-          { ok: false, stage: error?.dkpStartupStage || "database_initialization", error: "PostgreSQL application initialization failed." },
+        return withSecurityHeaders(Response.json(
+          { ok: false, error: "PostgreSQL application initialization failed." },
           { status: 503 }
-        );
+        ), request, true);
       }
     }
 
@@ -166,7 +183,7 @@ export default {
         stage = "database_initialization";
         await initializeDatabase(init);
         stage = "express_http_adapter";
-        return await nodeHandler.fetch(request, env, ctx);
+        return withSecurityHeaders(await nodeHandler.fetch(request, env, ctx), request, true);
       });
     } catch (error) {
       const failureStage = error?.dkpStartupStage || stage;
@@ -180,16 +197,10 @@ export default {
         code: error?.code || null,
         stack: error?.stack || "No stack trace available"
       });
-      return Response.json(
-        {
-          error: "The application could not complete this request.",
-          stage: failureStage,
-          errorType: error?.name || "Error",
-          errorCode: error?.code || null,
-          detail: safeMessage
-        },
+      return withSecurityHeaders(Response.json(
+        { error: "The application could not complete this request." },
         { status: 500 }
-      );
+      ), request, true);
     }
   }
 };
