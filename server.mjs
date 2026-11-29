@@ -27,7 +27,7 @@ const pool=cloudflareWorker?{
  query(...args){const client=databaseContext.getStore();if(!client)return Promise.reject(new Error("Database query executed outside the current Worker request."));return client.query(...args)},
  async connect(){const client=databaseContext.getStore();if(!client)throw new Error("Database connection requested outside the current Worker request.");return{query:(...args)=>client.query(...args),release(){}}},
  on(){return this}
-}:new Pool({connectionString:runtimeEnv.DATABASE_URL,ssl:ssl?{rejectUnauthorized:false}:false,max:10,connectionTimeoutMillis:10000});
+}:new Pool({connectionString:runtimeEnv.DATABASE_URL,ssl:ssl?{rejectUnauthorized:true}:false,max:10,connectionTimeoutMillis:10000});
 if(!cloudflareWorker)pool.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 const termsVersion=runtimeEnv.TERMS_VERSION||"2026-11-10";
 const clean=v=>String(v||"").trim(),emailOk=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v||"").trim());
@@ -147,7 +147,8 @@ app.patch("/api/profile/password",auth,route(async(req,res)=>{
  const u=(await pool.query("SELECT password_hash FROM users WHERE id=$1",[req.session.userId])).rows[0];
  if(!u||!(await bcrypt.compare(current,u.password_hash)))return res.status(401).json({error:"Your current password is incorrect."});
  await pool.query("UPDATE users SET password_hash=$1 WHERE id=$2",[await bcrypt.hash(next,12),req.session.userId]);
- res.json({ok:true,message:"Your password has been changed."});
+ await pool.query("DELETE FROM user_sessions WHERE sess->>'userId'=$1 AND sid<>$2",[String(req.session.userId),req.sessionID]);
+ res.json({ok:true,message:"Your password has been changed. Other signed-in sessions have been ended."});
 }));
 app.post("/api/password/forgot",rateLimit({windowMs:3600000,limit:5}),route(async(req,res)=>{
  const email=clean(req.body.email).toLowerCase();
