@@ -44,4 +44,22 @@ if (!server.includes("DEFAULT 20 CHECK(points_awarded>=0)") || !server.includes(
 if (!index.includes('id="companyLanguageSelect"') || !index.includes('src="/language.js"') || !dashboard.includes('src="/language.js"')) throw new Error("Homepage and supporter dashboard must load the shared language selector and translation script.");
 if (!dashboard.includes('id="referrals"') || !dashboard.includes('id="copyReferralLink"') || !dashboard.includes('id="shareReferralWhatsApp"') || !index.includes('referralCode: f.get("referralCode")')) throw new Error("Supporter referral invitation UI is incomplete.");
 if (!admin.includes("/api/admin/referrals") || !admin.includes('id="referrals"')) throw new Error("Admin referral reporting is missing.");
+
+const expectedPlanTiers = [
+  '["Basic",100,499]',
+  '["Bronze",500,1249]',
+  '["Silver",1250,2999]',
+  '["Gold",3000,6999]',
+  '["Platinum",7000,14999]',
+  '["Diamond",15000,29999]',
+  '["Founding",30000,'
+];
+for (const tier of expectedPlanTiers) {
+  if (!dashboard.includes(tier)) throw new Error("Supporter dashboard is missing the canonical plan tier: " + tier);
+  if (!server.includes(tier)) throw new Error("Backend is missing the canonical plan tier: " + tier);
+}
+if (dashboard.includes('["Silver",250,250]') || dashboard.includes('["Gold",500,500]') || dashboard.includes('["Platinum",1000,1000]') || dashboard.includes('["Diamond",5000,5000]')) throw new Error("A legacy supporter plan amount remains in the dashboard.");
+if (!server.includes("const selectedLevel=levels.find(([name])=>name===plan);")) throw new Error("Plan preference validation must use the canonical backend tier table.");
+if (!dashboard.includes('id="continueToPaymentOptions"') || !dashboard.includes('id="payment-confirmation"') || !dashboard.includes("function renderPlanSelects")) throw new Error("The guided supporter contribution flow is incomplete.");
+
 console.log("Platform contract checks passed: Worker bridge, account routes, supporter dashboard, password recovery, admin board and Cloudflare bindings.");
