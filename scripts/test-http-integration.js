@@ -73,6 +73,40 @@ async function main() {
     const referralCode = (await request("/api/dashboard", { cookie: supporterCookie })).data.referral?.code;
     assert.match(referralCode || "", /^DKP-[A-F0-9]{12}$/);
 
+    const planTiers = [
+      ["Basic", 100, 499],
+      ["Bronze", 500, 1249],
+      ["Silver", 1250, 2999],
+      ["Gold", 3000, 6999],
+      ["Platinum", 7000, 14999],
+      ["Diamond", 15000, 29999],
+      ["Founding", 30000, 100000000]
+    ];
+    for (const [plan, minimum, maximum] of planTiers) {
+      for (const amount of [minimum, maximum]) {
+        const saved = await request("/api/profile/plan", {
+          method: "PATCH",
+          cookie: supporterCookie,
+          body: { plan, amount }
+        });
+        assert.equal(saved.response.status, 200, plan + " should accept USD " + amount + ": " + JSON.stringify(saved.data));
+      }
+    }
+    const invalidPlanAmounts = [
+      ["Basic", 99], ["Bronze", 499], ["Silver", 1249], ["Gold", 2999],
+      ["Platinum", 6999], ["Diamond", 14999], ["Founding", 29999],
+      ["Silver", 250], ["Gold", 500], ["Platinum", 1000], ["Diamond", 5000]
+    ];
+    for (const [plan, amount] of invalidPlanAmounts) {
+      const rejectedPlan = await request("/api/profile/plan", {
+        method: "PATCH",
+        cookie: supporterCookie,
+        body: { plan, amount }
+      });
+      assert.equal(rejectedPlan.response.status, 400, plan + " must reject outdated/out-of-range USD " + amount);
+    }
+
+
     const referredEmail = `referred-${suffix}@example.test`;
     const referredRegistration = await request("/api/register", {
       method: "POST",
