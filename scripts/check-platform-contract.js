@@ -62,4 +62,15 @@ if (dashboard.includes('["Silver",250,250]') || dashboard.includes('["Gold",500,
 if (!server.includes("const selectedLevel=levels.find(([name])=>name===plan);")) throw new Error("Plan preference validation must use the canonical backend tier table.");
 if (!dashboard.includes('id="continueToPaymentOptions"') || !dashboard.includes('id="payment-confirmation"') || !dashboard.includes("function renderPlanSelects")) throw new Error("The guided supporter contribution flow is incomplete.");
 
+
+const dashboardIds = [...dashboard.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]);
+const duplicateDashboardIds = dashboardIds.filter((id, index) => dashboardIds.indexOf(id) !== index);
+if (duplicateDashboardIds.length) throw new Error("Supporter dashboard contains duplicate element IDs: " + [...new Set(duplicateDashboardIds)].join(", "));
+for (const id of ["dashboardScreen", "support", "payment-confirmation", "plans", "referrals", "planChoices", "planAmount", "continueToPaymentOptions", "selectedPlanSummary", "selectedAmountSummary", "confirmPlanSummary", "confirmAmountSummary", "referralCount", "referralPoints", "referralLink", "copyReferralLink", "shareReferralWhatsApp"]) {
+  if (!dashboard.includes('id="' + id + '"')) throw new Error("Mobile banking supporter portal is missing " + id + ".");
+}
+if (!dashboard.includes('onclick="openPaymentOptions()"') || !dashboard.includes('onclick="go(\'payment-confirmation\')"') || !dashboard.includes("async function openPaymentOptions()") || !dashboard.includes("function syncPaymentSummary()")) throw new Error("Supporter payment flow must connect plan selection, payment options and payment confirmation.");
+if (!dashboard.includes("Request Official Payment Instructions") || !dashboard.includes("Do not transfer money to an account supplied by an unofficial source.")) throw new Error("Payment instructions must be requested from official support; do not display unverified account details.");
+if (!dashboard.includes('id="referralPoints"') || !dashboard.includes('d.referral?.points') || !dashboard.includes('d.referral?.code')) throw new Error("The mobile dashboard must retain each supporter's existing referral link and points.");
+
 console.log("Platform contract checks passed: Worker bridge, account routes, supporter dashboard, password recovery, admin board and Cloudflare bindings.");
