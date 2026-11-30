@@ -60,13 +60,41 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
-        run: printf '%s' "$SESSION_SECRET" | bunx wrangler@4.160.0 secret put SESSION_SECRET
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3 4 5; do
+            echo "Configuring production session secret (attempt $attempt/5)"
+            if printf '%s' "$SESSION_SECRET" | bunx wrangler@4.160.0 secret put SESSION_SECRET; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 15))
+              echo "Cloudflare secret API did not complete; retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Cloudflare secret API failed after five attempts."
+          exit 1
 
       - name: Deploy Cloudflare Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bunx wrangler@4.160.0 deploy
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3 4 5; do
+            echo "Deploying Cloudflare Worker (attempt $attempt/5)"
+            if bunx wrangler@4.160.0 deploy; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 15))
+              echo "Cloudflare deploy API did not complete; retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Cloudflare Worker deployment failed after five attempts."
+          exit 1
 
       - name: Verify deployed public pages and production API
         env:
