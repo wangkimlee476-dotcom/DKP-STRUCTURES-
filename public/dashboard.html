@@ -190,7 +190,13 @@ function manualCopyRequestMessage(text){
  window.prompt("Automatic copying was blocked. Press and hold the message, choose Copy, then return to the chat:",text);
  return false;
 }
-function go(id){const el=$(id);if(!el)return;el.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===id||((id==="goal"||id==="support")&&b.dataset.nav==="home")))}
+function go(id){
+ const screenId=id==="support"?"support":id==="payment-confirmation"?"payment-confirmation":id==="settings"?"settings":"dashboardScreen";
+ document.querySelectorAll(".screen").forEach(screen=>screen.classList.toggle("active",screen.id===screenId));
+ document.body.dataset.activeScreen=screenId;
+ const target=$(id==="plans"||id==="referrals"||id==="home"?"dashboardScreen":id);
+ if(target){if(screenId==="dashboardScreen"&&target.id!=="dashboardScreen")target.scrollIntoView({behavior:"smooth",block:"start"});else window.scrollTo({top:0,behavior:"smooth"})}
+}
 function applyTheme(t){const mode=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;document.body.dataset.theme=mode}
 function renderAvatar(data,name){const html=data?'<img alt="Profile picture" src="'+data+'">':(name||"D").trim().charAt(0).toUpperCase();$("heroAvatar").innerHTML=html;$("settingsAvatar").innerHTML=html}
 function planLabel(name,min,max){return name+" Supporter — USD $"+min.toLocaleString()+(max>=100000000?"+":"–$"+max.toLocaleString())}
@@ -200,6 +206,12 @@ function renderPlanSelects(value=selectedPlan){
   select.innerHTML='<option value="">Select a supporter plan</option>'+plans.map(([name,min,max])=>'<option value="'+name+'">'+planLabel(name,min,max)+'</option>').join("");
   select.value=value;
  }
+}
+function syncPaymentSummary(){
+ const amount=Number($("planAmount").value||0),formatted=money(amount,"USD")+" USD";
+ for(const id of ["selectedPlanSummary","confirmPlanSummary"])if($(id))$(id).textContent=selectedPlan+" Supporter";
+ for(const id of ["selectedAmountSummary","confirmAmountSummary"])if($(id))$(id).textContent=formatted;
+ $("depositPlan").value=selectedPlan;$("paymentPlan").value=selectedPlan;
 }
 function renderPlans(){
  const root=$("planChoices");root.textContent="";
@@ -220,7 +232,7 @@ function renderPlans(){
 }
 function renderHistory(items){const box=$("history");box.textContent="";if(!items?.length){box.innerHTML='<p class="muted">No contribution records yet.</p>';return}items.forEach(x=>{const row=document.createElement("div");row.className="history-row";const d=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("div"),tag=document.createElement("span");strong.textContent=new Intl.NumberFormat(me?.language||"en",{style:"currency",currency:x.currency||"USD"}).format(Number(x.amount));small.className="muted";small.textContent=x.date?new Date(x.date).toLocaleString(me?.language||"en"):"Date unavailable";d.append(strong,small);tag.className="tag "+x.status;tag.textContent=x.status;row.append(d,tag);box.append(row)})}
 function renderReferralHistory(items){const box=$("referralHistory");box.textContent="";if(!items?.length){box.innerHTML='<p class="muted">No one has registered through your link yet. Share it to invite your first supporter.</p>';return}items.forEach(x=>{const row=document.createElement("div");row.className="history-row";const details=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("div"),points=document.createElement("span");name.textContent=x.name||"New supporter";meta.className="muted";meta.textContent=(x.supporter_id||"Supporter ID unavailable")+" · "+(x.created_at?new Date(x.created_at).toLocaleDateString(me?.language||"en"):"Date unavailable");details.append(name,meta);points.className="tag verified";points.textContent="+"+Number(x.points_awarded||0)+" points";row.append(details,points);box.append(row)})}
-async function load(){try{const d=await api("/api/dashboard");me=d.user;document.documentElement.lang=me.language||"en";document.documentElement.dir=me.language==="ar"?"rtl":"ltr";selectedPlan=me.selectedPlan||"Basic";if(me.role==="admin")$("adminEntry").classList.remove("hidden");$("welcome").textContent="Welcome, "+me.name;$("supporterId").textContent=me.supporterId;$("total").textContent=new Intl.NumberFormat(me?.language||"en",{style:"currency",currency:"USD"}).format(Number(d.verifiedTotal));$("level").textContent=d.level;$("progress").textContent=d.progress+"%";$("progressFill").style.width=d.progress+"%";$("targetLabel").textContent=me.personalTarget?"Goal: $"+Number(me.personalTarget).toLocaleString(me.language||"en"):"No goal set";$("goalAmount").value=me.personalTarget||"";$("settingsGoal").value=me.personalTarget||"";$("fullName").value=me.name||"";$("country").value=me.country||"";$("language").value=localStorage.getItem("dkp-language")||me.language||"en";const companyLanguageSelect=$("companyLanguageSelect");if(companyLanguageSelect)companyLanguageSelect.value=$("language").value;$("theme").value=me.theme||"light";$("newEmail").value=me.email||"";const p=plans.find(x=>x[0]===selectedPlan)||plans[0];const savedAmount=Number(me.selectedAmount||p[1]);const normalizedAmount=Math.min(p[2],Math.max(p[1],savedAmount));$("planAmount").value=normalizedAmount;$("planAmount").min=p[1];$("planAmount").max=p[2];if(normalizedAmount!==savedAmount)say("planMessage","Your previous saved amount was outside the updated "+selectedPlan+" range. We have selected the new minimum; save your preference if you wish to keep it.","error");applyTheme(me.theme||"light");renderAvatar(me.avatarData,me.name);renderPlans();renderPlanSelects(selectedPlan);$("depositAmount").value=normalizedAmount;$("depositCurrency").value="USD";$("depositCurrencyLabel").textContent="USD";$("paymentPlan").value=selectedPlan;renderHistory(d.history);$("referralCodeDisplay").textContent=d.referral?.code||"Not available";$("referralCount").textContent=String(d.referral?.count??0);$("referralPoints").textContent=String(d.referral?.points??0);renderReferralHistory(d.referral?.history||[]);$("referralLink").value=d.referral?.code?location.origin+"/?ref="+encodeURIComponent(d.referral.code):""}catch(e){if(e.message.includes("sign in")||e.message.includes("401")){location.replace("/#account");return}alert("We could not load your account. Please retry. "+e.message)}}
+async function load(){try{const d=await api("/api/dashboard");me=d.user;document.documentElement.lang=me.language||"en";document.documentElement.dir=me.language==="ar"?"rtl":"ltr";selectedPlan=me.selectedPlan||"Basic";if(me.role==="admin")$("adminEntry").classList.remove("hidden");$("welcome").textContent="Welcome, "+me.name;$("supporterId").textContent=me.supporterId;$("total").textContent=new Intl.NumberFormat(me?.language||"en",{style:"currency",currency:"USD"}).format(Number(d.verifiedTotal));$("level").textContent=d.level;$("progress").textContent=d.progress+"%";$("progressFill").style.width=d.progress+"%";$("targetLabel").textContent=me.personalTarget?"Goal: $"+Number(me.personalTarget).toLocaleString(me.language||"en"):"No goal set";$("goalAmount").value=me.personalTarget||"";$("settingsGoal").value=me.personalTarget||"";$("fullName").value=me.name||"";$("country").value=me.country||"";$("language").value=localStorage.getItem("dkp-language")||me.language||"en";const companyLanguageSelect=$("companyLanguageSelect");if(companyLanguageSelect)companyLanguageSelect.value=$("language").value;$("theme").value=me.theme||"light";$("newEmail").value=me.email||"";const p=plans.find(x=>x[0]===selectedPlan)||plans[0];const savedAmount=Number(me.selectedAmount||p[1]);const normalizedAmount=Math.min(p[2],Math.max(p[1],savedAmount));$("planAmount").value=normalizedAmount;$("planAmount").min=p[1];$("planAmount").max=p[2];if(normalizedAmount!==savedAmount)say("planMessage","Your previous saved amount was outside the updated "+selectedPlan+" range. We have selected the new minimum; save your preference if you wish to keep it.","error");applyTheme(me.theme||"light");renderAvatar(me.avatarData,me.name);renderPlans();renderPlanSelects(selectedPlan);$("depositAmount").value=normalizedAmount;$("depositCurrency").value="USD";$("depositCurrencyLabel").textContent="USD";$("paymentPlan").value=selectedPlan;renderHistory(d.history);syncPaymentSummary();$("referralCodeDisplay").textContent=d.referral?.code||"Not available";$("referralCount").textContent=String(d.referral?.count??0);$("referralPoints").textContent=String(d.referral?.points??0);renderReferralHistory(d.referral?.history||[]);$("referralLink").value=d.referral?.code?location.origin+"/?ref="+encodeURIComponent(d.referral.code):""}catch(e){if(e.message.includes("sign in")||e.message.includes("401")){location.replace("/#account");return}alert("We could not load your account. Please retry. "+e.message)}}
 $("copyReferralLink").addEventListener("click",async()=>{const link=$("referralLink").value;if(!link){say("referralMessage","Your referral link is not ready yet.","error");return}try{const ok=await copyRequestMessage(link);say("referralMessage",ok?"Invitation link copied. Share it with someone who may be interested.":"Copying was blocked by your browser.","success")}catch(e){say("referralMessage","Could not copy the invitation link. You can copy it from the field above.","error")}});
 $("shareReferralWhatsApp").addEventListener("click",()=>{const link=$("referralLink").value;if(!link){say("referralMessage","Your referral link is not ready yet.","error");return}const message="I'd like to invite you to learn about DKP STRUCTURES. If you choose to join, you can register using my invitation link: "+link;window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer")});
 async function copyId(){
@@ -243,17 +255,20 @@ $("dashboardChatButton").onclick=async()=>{
  if(!chat)say("supportStatus","Smartsupp could not connect. Check your internet connection and the website-domain permissions in your Smartsupp account, then try again.","error");
 };
 $("savePlan").onclick=async()=>{try{const d=await api("/api/profile/plan",{method:"PATCH",body:JSON.stringify({plan:selectedPlan,amount:Number($("planAmount").value)})});say("planMessage",d.message,"success");await load()}catch(e){say("planMessage",e.message,"error")}};
-$("continueToPaymentOptions").onclick=()=>{
+async function openPaymentOptions(){
  const amount=Number($("planAmount").value),plan=plans.find(item=>item[0]===selectedPlan);
  if(!plan||!Number.isFinite(amount)||amount<plan[1]||amount>plan[2]){say("planMessage","Choose an amount within the selected plan range before continuing.","error");$("planAmount").focus();return}
- $("depositCurrency").value="USD";$("depositCurrencyLabel").textContent="USD";$("depositAmount").value=amount;
- $("depositPlan").value=selectedPlan;$("paymentPlan").value=selectedPlan;renderDepositRanges();go("support");
- say("supportStatus","Your "+selectedPlan+" plan and $"+amount.toLocaleString()+" USD amount are ready. Choose your preferred currency and payment method to request official instructions.","success");
-};
-$("planAmount").addEventListener("change",()=>{
- const plan=plans.find(item=>item[0]===selectedPlan),amount=Number($("planAmount").value);
- if(plan&&Number.isFinite(amount)&&amount>=plan[1]&&amount<=plan[2]){$("depositAmount").value=amount;$("depositPlan").value=selectedPlan;$("paymentPlan").value=selectedPlan}
-});
+ const button=$("continueToPaymentOptions");button.disabled=true;button.textContent="Saving your selection…";
+ try{
+  await api("/api/profile/plan",{method:"PATCH",body:JSON.stringify({plan:selectedPlan,amount})});
+  $("depositCurrency").value="USD";$("depositCurrencyLabel").textContent="USD";$("depositAmount").value=amount;
+  $("depositPlan").value=selectedPlan;$("paymentPlan").value=selectedPlan;syncPaymentSummary();renderDepositRanges();
+  say("supportStatus","Your "+selectedPlan+" plan is ready. Select a preferred method to request official payment instructions.","info");go("support");
+ }catch(error){say("planMessage",error.message,"error")}
+ finally{button.disabled=false;button.textContent="Proceed to Payment"}
+}
+$("continueToPaymentOptions").onclick=openPaymentOptions;
+$("planAmount").addEventListener("input",syncPaymentSummary);
 async function saveGoal(){try{await api("/api/profile/target",{method:"PATCH",body:JSON.stringify({target:Number($("goalAmount").value||$("settingsGoal").value)})});say("goalMessage","Your goal has been saved.","success");say("settingsGoalMessage","Your goal has been saved.","success");await load()}catch(e){say("goalMessage",e.message,"error");say("settingsGoalMessage",e.message,"error")}}
 $("saveGoal").onclick=saveGoal;$("saveSettingsGoal").onclick=async()=>{ $("goalAmount").value=$("settingsGoal").value;await saveGoal()};
 $("avatarFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)){say("profileMessage","Please choose a PNG, JPEG or WebP image.","error");return}const img=new Image();const reader=new FileReader();reader.onload=()=>{img.onload=()=>{const canvas=document.createElement("canvas"),scale=Math.min(1,400/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);avatarData=canvas.toDataURL("image/jpeg",.72);if(avatarData.length>300000){avatarData=canvas.toDataURL("image/jpeg",.5)}renderAvatar(avatarData,me.name)};img.src=reader.result};reader.readAsDataURL(file)};
@@ -279,9 +294,9 @@ $("sendSupport").onclick=async()=>{
  try{
   const d=await api("/api/support-requests",{method:"POST",body:JSON.stringify({name:me.name,email:me.email,country:me.country,type:"payment_methods",message:question})});
   let copied=false;try{copied=await copyPromise}catch{}
-  say("supportStatus","Deposit request #"+d.requestId+" is recorded for admin tracking. "+(copied?"The message was copied. ":"Automatic copying was blocked; a manual-copy prompt may be available. ")+(chat?"The Smartsupp chat has been opened. Paste the message into the chat and tap Send.":"Smartsupp could not open automatically. Use the support chat button or direct link. No message has been sent."),"success");
+  say("supportStatus","Payment instructions request #"+d.requestId+" is recorded for the support team. "+(copied?"The message was copied. ":"Automatic copying was blocked; a manual-copy prompt may be available. ")+(chat?"The Smartsupp chat has been opened. Paste the message into the chat and tap Send.":"Smartsupp could not open automatically. Use the support chat button or direct link. No message has been sent."),"success");
  }catch(e){say("supportStatus",e.message+" The message may already be on your clipboard; no request was recorded.","error");try{await copyPromise}catch{}}
- finally{button.disabled=false;button.textContent="Copy deposit request & open Smartsupp"}
+ finally{button.disabled=false;button.textContent="Request Official Payment Instructions"}
 };
 $("paymentSubmitForm").onsubmit=async e=>{
   e.preventDefault();const form=e.target,button=$("submitPayment"),f=new FormData(form),payload=Object.fromEntries(f.entries());
@@ -301,7 +316,7 @@ $("paymentSubmitForm").onsubmit=async e=>{
    const d=await api("/api/contributions/submit",{method:"POST",body:JSON.stringify({amount:usdRounded,paymentMethod:payload.paymentMethod,reference:payload.reference,note:noteParts.filter(Boolean).join("\n")})});
    let copied=false;try{copied=await copyPromise}catch{}
    say("paymentSubmitStatus","Payment request #"+d.id+" is recorded as PENDING using the approximate USD equivalent. "+(copied?"The complete confirmation message was copied. ":"Automatic copying was blocked; use the manual-copy prompt if shown. ")+(chat?"The Smartsupp chat has been opened. Paste the message into the chat and tap Send.":"Smartsupp could not open automatically. Use the support chat button or direct link. No message has been sent."),"success");
-   form.reset();$("paymentCurrencyLabel").textContent=$("paymentCurrency").value;
+   form.reset();$("paymentCurrencyLabel").textContent=$("paymentCurrency").value;$("paymentPlan").value=selectedPlan;
   }catch(error){say("paymentSubmitStatus",error.message+" The message may already be on your clipboard; no payment request was recorded.","error");try{await copyPromise}catch{}}
   finally{button.disabled=false;button.textContent="Copy payment confirmation & open Smartsupp"}
  };
