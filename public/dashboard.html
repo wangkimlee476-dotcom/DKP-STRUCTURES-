@@ -197,13 +197,21 @@ function renderAvatar(data,name){const html=data?'<img alt="Profile picture" src
 function planLabel(name,min,max){return name+" Supporter — USD $"+min.toLocaleString()+(max>=100000000?"+":"–$"+max.toLocaleString())}
 function renderPlanSelects(value=selectedPlan){
  for(const id of ["depositPlan","paymentPlan"]){
-  const select=$(id),current=select.value;
+  const select=$(id);
   select.innerHTML='<option value="">Select a supporter plan</option>'+plans.map(([name,min,max])=>'<option value="'+name+'">'+planLabel(name,min,max)+'</option>').join("");
-  select.value=plans.some(p=>p[0]===current)?current:value;
+  select.value=value;
  }
 }
 function renderPlans(){
- $("planChoices").innerHTML=plans.map(([name,min,max])=>'<button type="button" class="plan '+(name===selectedPlan?"active":"")+'" data-plan="'+name+'" aria-pressed="'+(name===selectedPlan)+'"><strong>'+name+'</strong><small>$'+min.toLocaleString()+' – '+(max>=100000000?"$30,000+":"$"+max.toLocaleString())+'</small></button>').join("");
+ const root=$("planChoices");root.textContent="";
+ plans.forEach(([name,min,max])=>{
+  const button=document.createElement("button");button.type="button";button.className="plan"+(name===selectedPlan?" active":"");button.dataset.plan=name;button.setAttribute("aria-pressed",String(name===selectedPlan));
+  const title=document.createElement("strong");title.textContent=name;
+  const range=document.createElement("small");range.textContent=max>=100000000?"$"+min.toLocaleString()+"+":"$"+min.toLocaleString()+" – $"+max.toLocaleString();
+  button.append(title,range);
+  button.onclick=()=>{selectedPlan=name;const selected=plans.find(item=>item[0]===selectedPlan);$("planAmount").min=selected[1];$("planAmount").max=selected[2];$("planAmount").value=selected[1];renderPlans();renderPlanSelects(selectedPlan)};
+  root.append(button);
+ });
  $("planChoices").querySelectorAll("[data-plan]").forEach(button=>button.onclick=()=>{
   selectedPlan=button.dataset.plan;
   const selected=plans.find(item=>item[0]===selectedPlan);
