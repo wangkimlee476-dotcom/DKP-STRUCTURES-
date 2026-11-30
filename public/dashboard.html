@@ -53,7 +53,7 @@ body[data-theme=dark] input,body[data-theme=dark] select,body[data-theme=dark] t
     <p class="muted" id="paymentRateStatus" aria-live="polite">Admin verification records the approximate USD equivalent; the original currency is retained in the request details.</p>
     <div class="field"><label for="paymentMethod">Payment method used</label><select id="paymentMethod" name="paymentMethod" required><option value="">Select payment method used</option><option value="Bank transfer">Bank transfer</option><option value="Mobile money">Mobile money</option><option value="Debit or credit card">Debit or credit card</option><option value="Other payment method">Other payment method</option></select></div>
     <div class="field"><label for="paymentReference">Transfer reference</label><input id="paymentReference" name="reference" minlength="4" maxlength="120" required></div>
-    <div class="field"><label for="paymentNote">Additional details (optional)</label><textarea id="paymentNote" name="note" maxlength="1000" placeholder="Date of transfer or other non-sensitive details. Do not enter card numbers or banking passwords."></textarea></div>
+    <div class="field utility-hidden"><label for="paymentNote">Additional details (optional)</label><textarea id="paymentNote" name="note" maxlength="1000" placeholder="Date of transfer or other non-sensitive details. Do not enter card numbers or banking passwords."></textarea></div>
     <button class="primary" id="submitPayment" type="submit">Submit Payment Confirmation</button>
     <p class="message" id="paymentSubmitStatus" aria-live="polite"></p>
    </form>
@@ -194,7 +194,7 @@ function go(id){
  const screenId=id==="support"?"support":id==="payment-confirmation"?"payment-confirmation":id==="settings"?"settings":"dashboardScreen";
  document.querySelectorAll(".screen").forEach(screen=>screen.classList.toggle("active",screen.id===screenId));
  document.body.dataset.activeScreen=screenId;
- const target=$(id==="plans"||id==="referrals"||id==="home"?"dashboardScreen":id);
+ const target=$(id);
  if(target){if(screenId==="dashboardScreen"&&target.id!=="dashboardScreen")target.scrollIntoView({behavior:"smooth",block:"start"});else window.scrollTo({top:0,behavior:"smooth"})}
 }
 function applyTheme(t){const mode=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;document.body.dataset.theme=mode}
@@ -227,7 +227,7 @@ function renderPlans(){
   selectedPlan=button.dataset.plan;
   const selected=plans.find(item=>item[0]===selectedPlan);
   $("planAmount").min=selected[1];$("planAmount").max=selected[2];$("planAmount").value=selected[1];
-  renderPlans();renderPlanSelects(selectedPlan);
+  renderPlans();renderPlanSelects(selectedPlan);syncPaymentSummary();
  });
 }
 function renderHistory(items){const box=$("history");box.textContent="";if(!items?.length){box.innerHTML='<p class="muted">No contribution records yet.</p>';return}items.forEach(x=>{const row=document.createElement("div");row.className="history-row";const d=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("div"),tag=document.createElement("span");strong.textContent=new Intl.NumberFormat(me?.language||"en",{style:"currency",currency:x.currency||"USD"}).format(Number(x.amount));small.className="muted";small.textContent=x.date?new Date(x.date).toLocaleString(me?.language||"en"):"Date unavailable";d.append(strong,small);tag.className="tag "+x.status;tag.textContent=x.status;row.append(d,tag);box.append(row)})}
