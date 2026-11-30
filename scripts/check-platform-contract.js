@@ -63,7 +63,7 @@ if (!server.includes("const selectedLevel=levels.find(([name])=>name===plan);"))
 if (!dashboard.includes('id="continueToPaymentOptions"') || !dashboard.includes('id="payment-confirmation"') || !dashboard.includes("function renderPlanSelects")) throw new Error("The guided supporter contribution flow is incomplete.");
 
 
-const dashboardIds = [...dashboard.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]);
+const dashboardIds = [...dashboard.matchAll(new RegExp('id="([^"]+)"', "g"))].map(match => match[1]);
 const duplicateDashboardIds = dashboardIds.filter((id, index) => dashboardIds.indexOf(id) !== index);
 if (duplicateDashboardIds.length) throw new Error("Supporter dashboard contains duplicate element IDs: " + [...new Set(duplicateDashboardIds)].join(", "));
 for (const id of ["dashboardScreen", "support", "payment-confirmation", "plans", "referrals", "planChoices", "planAmount", "continueToPaymentOptions", "selectedPlanSummary", "selectedAmountSummary", "confirmPlanSummary", "confirmAmountSummary", "referralCount", "referralPoints", "referralLink", "copyReferralLink", "shareReferralWhatsApp"]) {
