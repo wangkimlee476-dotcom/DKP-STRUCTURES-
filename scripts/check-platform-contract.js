@@ -76,4 +76,6 @@ if (!dashboard.includes('onclick="openPaymentOptions()"') || !dashboard.includes
 if (!dashboard.includes("Request Official Payment Instructions") || !dashboard.includes("Do not transfer money to an account supplied by an unofficial source.")) throw new Error("Payment instructions must be requested from official support; do not display unverified account details.");
 if (!dashboard.includes('id="referralPoints"') || !dashboard.includes('d.referral?.points') || !dashboard.includes('d.referral?.code')) throw new Error("The mobile dashboard must retain each supporter's existing referral link and points.");
 
-console.log("Platform contract checks passed: Worker bridge, account routes, supporter dashboard, password recovery, admin board and Cloudflare bindings.");
+const admin = read("public/admin.html");
+if (!admin.includes("Confirm cleared funds & credit") || !admin.includes("Prepare thank-you email") || !admin.includes("Copy appreciation message") || !admin.includes("payment-details")) throw new Error("Admin payment review must provide simplified verification and supporter appreciation actions.");
+console.log("Platform contract checks passed: Worker bridge, account routes, supporter dashboard, password recovery, simplified admin payment review, supporter appreciation and Cloudflare bindings.");
