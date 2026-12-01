@@ -59,6 +59,9 @@ for (const tier of expectedPlanTiers) {
   if (!server.includes(tier)) throw new Error("Backend is missing the canonical plan tier: " + tier);
 }
 if (dashboard.includes('["Silver",250,250]') || dashboard.includes('["Gold",500,500]') || dashboard.includes('["Platinum",1000,1000]') || dashboard.includes('["Diamond",5000,5000]')) throw new Error("A legacy supporter plan amount remains in the dashboard.");
+if (!dashboard.includes('id="logoutHeader"') || !dashboard.includes('async function signOut()') || !dashboard.includes('id="paymentProof"') || !dashboard.includes('proofData,proofMime:') || !dashboard.includes('proofFilename:')) throw new Error("Visible dashboard sign-out and proof-of-payment upload are missing.");
+if (!server.includes("proof_data") || !server.includes("payment proof columns")) throw new Error("Payment proof storage and schema checks are missing.");
+if (!admin.includes("c.proof_data") || !admin.includes("Proof of payment")) throw new Error("Admin payment proof review link is missing.");
 if (!server.includes("const selectedLevel=levels.find(([name])=>name===plan);")) throw new Error("Plan preference validation must use the canonical backend tier table.");
 if (!dashboard.includes('id="continueToPaymentOptions"') || !dashboard.includes('id="payment-confirmation"') || !dashboard.includes("function renderPlanSelects")) throw new Error("The guided supporter contribution flow is incomplete.");
 
@@ -70,7 +73,9 @@ for (const id of ["dashboardScreen", "support", "payment-confirmation", "plans",
   if (!dashboard.includes('id="' + id + '"')) throw new Error("Mobile banking supporter portal is missing " + id + ".");
 }
 if (!dashboard.includes('onclick="openPaymentOptions()"') || !dashboard.includes('onclick="go(\'payment-confirmation\')"') || !dashboard.includes("async function openPaymentOptions()") || !dashboard.includes("function syncPaymentSummary()")) throw new Error("Supporter payment flow must connect plan selection, payment options and payment confirmation.");
+if (!dashboard.includes("async function refreshVerifiedContributionSummary()") || !dashboard.includes("setInterval(refreshVerifiedContributionSummary,10000)") || !dashboard.includes('id="contributionUpdateNotice"')) throw new Error("Supporter verified contribution totals must refresh automatically and announce updates.");
 if (!dashboard.includes("Request Official Payment Instructions") || !dashboard.includes("Do not transfer money to an account supplied by an unofficial source.")) throw new Error("Payment instructions must be requested from official support; do not display unverified account details.");
 if (!dashboard.includes('id="referralPoints"') || !dashboard.includes('d.referral?.points') || !dashboard.includes('d.referral?.code')) throw new Error("The mobile dashboard must retain each supporter's existing referral link and points.");
 
-console.log("Platform contract checks passed: Worker bridge, account routes, supporter dashboard, password recovery, admin board and Cloudflare bindings.");
+if (!admin.includes("Accept &amp; credit supporter") || !admin.includes("async function verifyPayment(id,button)") || !admin.includes("Credited through the one-click admin action.") || admin.includes("verify-note-${c.id}") || !admin.includes("Prepare thank-you email") || !admin.includes("Copy appreciation message") || !admin.includes("payment-details")) throw new Error("Admin payment review must provide one-click acceptance and credit, duplicate-safe verification, and supporter appreciation actions.");
+console.log("Platform contract checks passed: Worker bridge, account routes, supporter dashboard, password recovery, simplified admin payment review, supporter appreciation and Cloudflare bindings.");
