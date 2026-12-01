@@ -73,6 +73,7 @@ for (const id of ["dashboardScreen", "support", "payment-confirmation", "plans",
   if (!dashboard.includes('id="' + id + '"')) throw new Error("Mobile banking supporter portal is missing " + id + ".");
 }
 if (!dashboard.includes('onclick="openPaymentOptions()"') || !dashboard.includes('onclick="go(\'payment-confirmation\')"') || !dashboard.includes("async function openPaymentOptions()") || !dashboard.includes("function syncPaymentSummary()")) throw new Error("Supporter payment flow must connect plan selection, payment options and payment confirmation.");
+if (!dashboard.includes("async function refreshVerifiedContributionSummary()") || !dashboard.includes("setInterval(refreshVerifiedContributionSummary,10000)") || !dashboard.includes('id="contributionUpdateNotice"')) throw new Error("Supporter verified contribution totals must refresh automatically and announce updates.");
 if (!dashboard.includes("Request Official Payment Instructions") || !dashboard.includes("Do not transfer money to an account supplied by an unofficial source.")) throw new Error("Payment instructions must be requested from official support; do not display unverified account details.");
 if (!dashboard.includes('id="referralPoints"') || !dashboard.includes('d.referral?.points') || !dashboard.includes('d.referral?.code')) throw new Error("The mobile dashboard must retain each supporter's existing referral link and points.");
 
