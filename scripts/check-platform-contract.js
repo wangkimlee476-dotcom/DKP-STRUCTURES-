@@ -59,7 +59,7 @@ for (const tier of expectedPlanTiers) {
   if (!server.includes(tier)) throw new Error("Backend is missing the canonical plan tier: " + tier);
 }
 if (dashboard.includes('["Silver",250,250]') || dashboard.includes('["Gold",500,500]') || dashboard.includes('["Platinum",1000,1000]') || dashboard.includes('["Diamond",5000,5000]')) throw new Error("A legacy supporter plan amount remains in the dashboard.");
-if (!dashboard.includes('id="logoutHeader"') || !dashboard.includes('async function signOut()') || !dashboard.includes('id="paymentProof"') || !dashboard.includes('proofData,proofMime,proofFilename')) throw new Error("Visible dashboard sign-out and proof-of-payment upload are missing.");
+if (!dashboard.includes('id="logoutHeader"') || !dashboard.includes('async function signOut()') || !dashboard.includes('id="paymentProof"') || !dashboard.includes('proofData,proofMime:') || !dashboard.includes('proofFilename:')) throw new Error("Visible dashboard sign-out and proof-of-payment upload are missing.");
 if (!server.includes("proof_data") || !server.includes("payment proof columns")) throw new Error("Payment proof storage and schema checks are missing.");
 if (!admin.includes("c.proof_data") || !admin.includes("Proof of payment")) throw new Error("Admin payment proof review link is missing.");
 if (!server.includes("const selectedLevel=levels.find(([name])=>name===plan);")) throw new Error("Plan preference validation must use the canonical backend tier table.");
