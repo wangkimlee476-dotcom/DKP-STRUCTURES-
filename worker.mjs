@@ -48,6 +48,7 @@ async function ensureApplication(env) {
       SESSION_SECRET: env.SESSION_SECRET,
       SUPPORT_EMAIL: env.SUPPORT_EMAIL || "dkpstructures@gmail.com",
       SMARTSUPP_KEY: env.SMARTSUPP_KEY || "",
+      SMARTSUPP_WEBHOOK_SECRET: env.SMARTSUPP_WEBHOOK_SECRET || "",
       RESEND_API_KEY: env.RESEND_API_KEY || "",
       EMAIL_FROM: env.EMAIL_FROM || "",
       TERMS_VERSION: env.TERMS_VERSION || "2026-11-10",
