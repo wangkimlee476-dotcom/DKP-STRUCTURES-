@@ -337,6 +337,8 @@ async function init(){
  await pool.query("ALTER TABLE users ALTER COLUMN referral_code SET NOT NULL");
  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code)");
  await pool.query("CREATE TABLE IF NOT EXISTS referrals(id BIGSERIAL PRIMARY KEY,referrer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,referred_user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE RESTRICT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),CONSTRAINT referrals_no_self_referral CHECK(referrer_user_id<>referred_user_id))");
+ await pool.query("CREATE TABLE IF NOT EXISTS visitor_events(id BIGSERIAL PRIMARY KEY,webhook_id VARCHAR(200) UNIQUE NOT NULL,visitor_id VARCHAR(80) NOT NULL,event_type VARCHAR(40) NOT NULL CHECK(event_type IN ('visitor.connected','visitor.disconnected')),page_path VARCHAR(500),event_at TIMESTAMPTZ,received_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+ await pool.query("CREATE INDEX IF NOT EXISTS idx_visitor_events_visitor_received ON visitor_events(visitor_id,received_at DESC)");
  await pool.query("CREATE INDEX IF NOT EXISTS idx_referrals_referrer_created ON referrals(referrer_user_id,created_at DESC)");
  await pool.query("ALTER TABLE referrals ADD COLUMN IF NOT EXISTS points_awarded INTEGER NOT NULL DEFAULT 20 CHECK(points_awarded>=0)");
 }
