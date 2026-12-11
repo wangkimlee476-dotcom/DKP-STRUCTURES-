@@ -597,7 +597,7 @@ $("supportForm").addEventListener("submit", async e => {
   }
   function recordPage(){
     if (localStorage.getItem(consentKey) !== "granted") return;
-    const payload = JSON.stringify({visitorId:visitorId(),pageUrl:location.href.slice(0,2048),referrer:document.referrer.slice(0,2048),eventType:"page_view"});
+    const cleanUrl = value => { try { const u = new URL(value, location.origin); u.search = ""; u.hash = ""; return u.href.slice(0,2048); } catch (_) { return ""; } };\n    const payload = JSON.stringify({visitorId:visitorId(),pageUrl:cleanUrl(location.href),referrer:cleanUrl(document.referrer),eventType:"page_view"});
     fetch("/api/visitor-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:payload,keepalive:true}).catch(()=>{});
   }
   $("allowVisitorAnalytics")?.addEventListener("click",()=>{
