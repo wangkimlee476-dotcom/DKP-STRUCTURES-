@@ -23,6 +23,7 @@ The Worker requires these runtime values:
 - `SESSION_SECRET`: a newly generated random secret of at least 32 characters, added as a Worker secret. Never commit it or paste it into chat.
 - `SUPPORT_EMAIL`: currently set to `dkpstructures@gmail.com`.
 - `SMARTSUPP_KEY`: the public website widget key, currently present in `wrangler.jsonc`. Confirm it is the correct key for the production Smartsupp account and allowed domain.
+- `SMARTSUPP_WEBHOOK_SECRET`: optional signing secret configured in Smartsupp Webhooks for `visitor.connected` and `visitor.disconnected`. Store it as a Worker secret; never put it in `wrangler.jsonc` or browser code.
 - If transactional email is implemented, configure `RESEND_API_KEY` and `EMAIL_FROM` as Worker secrets/variables according to the email provider's requirements.
 
 Do not add a raw `DATABASE_URL` to the Worker. The Worker reads the connection string through Hyperdrive.
@@ -67,6 +68,7 @@ After deployment, verify:
 5. A pending or rejected contribution never increases the verified total.
 6. Session persistence works across separate requests and sessions expire as configured.
 7. Smartsupp opens on supported mobile and desktop browsers; email/support-form fallbacks remain available.
+8. If visitor monitoring is enabled, send signed Smartsupp `visitor.connected` and `visitor.disconnected` test events and confirm duplicate webhook IDs are stored once and the admin-only visitor panel displays pseudonymous IDs and page paths.
 
 Use test accounts and test transactions only. Do not create test payment records that could be mistaken for real cleared funds.
 
