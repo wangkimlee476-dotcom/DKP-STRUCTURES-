@@ -40,6 +40,11 @@ async function initializeDatabase() {
   await pool.query("CREATE TABLE IF NOT EXISTS audit_logs (id SERIAL PRIMARY KEY, admin_id INTEGER NOT NULL REFERENCES users(id), action VARCHAR(120) NOT NULL, target_type VARCHAR(80) NOT NULL, target_id INTEGER, details TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await pool.query("CREATE TABLE IF NOT EXISTS password_reset_tokens (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash VARCHAR(255) UNIQUE NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_by INTEGER REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await pool.query("CREATE TABLE IF NOT EXISTS user_sessions (sid VARCHAR NOT NULL PRIMARY KEY, sess JSON NOT NULL, expire TIMESTAMP(6) NOT NULL)");
+  await pool.query("CREATE TABLE IF NOT EXISTS visitor_sessions (visitor_id VARCHAR(80) PRIMARY KEY, first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_page TEXT NOT NULL DEFAULT '', referrer TEXT NOT NULL DEFAULT '', user_agent TEXT NOT NULL DEFAULT '', device_type VARCHAR(40) NOT NULL DEFAULT 'unknown', browser VARCHAR(80) NOT NULL DEFAULT 'unknown', operating_system VARCHAR(80) NOT NULL DEFAULT 'unknown', visit_count INTEGER NOT NULL DEFAULT 1)");
+  await pool.query("CREATE TABLE IF NOT EXISTS visitor_events (id BIGSERIAL PRIMARY KEY, visitor_id VARCHAR(80) NOT NULL REFERENCES visitor_sessions(visitor_id) ON DELETE CASCADE, event_type VARCHAR(30) NOT NULL DEFAULT 'page_view', page_url TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_visitor_sessions_last_seen ON visitor_sessions(last_seen DESC)");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_visitor_events_created ON visitor_events(created_at DESC)");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_visitor_events_visitor ON visitor_events(visitor_id, created_at DESC)");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_contributions_user_status ON contributions(user_id, status)");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_contributions_status_created ON contributions(status, created_at DESC)");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_support_requests_status_created ON support_requests(status, created_at DESC)");
@@ -153,6 +158,60 @@ app.get("/api/config", (req, res) => {
     supportEmail: process.env.SUPPORT_EMAIL || "dkpstructures@gmail.com",
     termsVersion
   });
+});
+
+// Privacy-conscious first-party visitor analytics. Only anonymous, consented page views are stored.
+function classifyVisitorAgent(ua) {
+  const x = String(ua || "");
+  const device = /ipad|tablet/i.test(x) ? "tablet" : /mobile|iphone|android/i.test(x) ? "mobile" : "desktop";
+  const browser = /Edg\\//.test(x) ? "Edge" : /Firefox\\//.test(x) ? "Firefox" : /Chrome\\//.test(x) ? "Chrome" : /Safari\\//.test(x) ? "Safari" : "Other";
+  const os = /Windows/i.test(x) ? "Windows" : /Android/i.test(x) ? "Android" : /iPhone|iPad|iOS/i.test(x) ? "iOS" : /Mac OS/i.test(x) ? "macOS" : /Linux/i.test(x) ? "Linux" : "Other";
+  return { device, browser, os };
+}
+
+app.post("/api/visitor-events", rateLimit({ windowMs: 60 * 1000, limit: 60 }), async (req, res, next) => {
+  try {
+    const visitorId = clean(req.body.visitorId);
+    const pageUrl = clean(req.body.pageUrl);
+    const referrer = clean(req.body.referrer);
+    const eventType = clean(req.body.eventType || "page_view");
+    if (!/^[a-f0-9-]{36}$/i.test(visitorId) || !/^https?:\\/\\//i.test(pageUrl) || pageUrl.length > 2048 || referrer.length > 2048 || eventType !== "page_view") {
+      return res.status(400).json({ error: "Invalid visitor event." });
+    }
+    const ua = String(req.get("user-agent") || "").slice(0, 500);
+    const meta = classifyVisitorAgent(ua);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "INSERT INTO visitor_sessions(visitor_id,last_seen,last_page,referrer,user_agent,device_type,browser,operating_system,visit_count) VALUES($1,NOW(),$2,$3,$4,$5,$6,$7,1) ON CONFLICT(visitor_id) DO UPDATE SET last_seen=NOW(),last_page=EXCLUDED.last_page,referrer=CASE WHEN EXCLUDED.referrer <> '' THEN EXCLUDED.referrer ELSE visitor_sessions.referrer END,user_agent=EXCLUDED.user_agent,device_type=EXCLUDED.device_type,browser=EXCLUDED.browser,operating_system=EXCLUDED.operating_system,visit_count=visitor_sessions.visit_count+1",
+        [visitorId, pageUrl, referrer, ua, meta.device, meta.browser, meta.os]
+      );
+      await client.query("INSERT INTO visitor_events(visitor_id,event_type,page_url,referrer) VALUES($1,$2,$3,$4)", [visitorId,eventType,pageUrl,referrer]);
+      await client.query("COMMIT");
+    } catch (err) { await client.query("ROLLBACK"); throw err; }
+    finally { client.release(); }
+    res.status(202).json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+app.get("/api/admin/visitors", requireAdmin, async (req, res, next) => {
+  try {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+    const result = await pool.query(
+      "SELECT visitor_id,first_seen,last_seen,last_page,referrer,device_type,browser,operating_system,visit_count,CASE WHEN last_seen > NOW() - INTERVAL '2 minutes' THEN true ELSE false END AS is_online FROM visitor_sessions ORDER BY last_seen DESC LIMIT $1", [limit]
+    );
+    res.json({ visitors: result.rows });
+  } catch (err) { next(err); }
+});
+
+app.get("/api/admin/visitors/:visitorId/events", requireAdmin, async (req, res, next) => {
+  try {
+    const id = clean(req.params.visitorId);
+    if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({ error: "Invalid visitor ID." });
+    const result = await pool.query("SELECT event_type,page_url,referrer,created_at FROM visitor_events WHERE visitor_id=$1 ORDER BY created_at DESC LIMIT 100", [id]);
+    res.json({ events: result.rows });
+  } catch (err) { next(err); }
 });
 
 app.get("/api/health", async (req, res, next) => {
