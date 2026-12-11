@@ -37,7 +37,7 @@ The Cloudflare Worker intentionally checks for an already-provisioned PostgreSQL
 - `support_requests`
 - `audit_logs`
 - `user_sessions`
-- `password_reset_tokens`
+- `password_reset_tokens`\n- `visitor_events` (created by the application schema initialization when visitor tracking is enabled)
 
 Also confirm the required user columns and the unique partial index `idx_contributions_active_reference` exist. The health endpoint reports schema readiness only after these checks succeed.
 
