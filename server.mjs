@@ -71,6 +71,7 @@ app.use((req,res,next)=>{
       let offset=0;
       for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
       const bodyText=new TextDecoder().decode(bytes);
+      req.rawBody=bytes.slice();
       if(contentType==="application/json"){
         req.body=bodyText?JSON.parse(bodyText):{};
         if(!req.body||typeof req.body!=="object"||Array.isArray(req.body))throw new Error("JSON body must be an object.");
@@ -88,6 +89,31 @@ app.use(session({store:new PgSession({pool,tableName:"user_sessions",createTable
 app.use("/api",(req,res,next)=>{if(!["POST","PUT","PATCH","DELETE"].includes(req.method))return next();if(String(req.get("sec-fetch-site")||"").toLowerCase()==="cross-site")return res.status(403).json({error:"Cross-site requests are not allowed."});const o=req.get("origin");if(o){try{if(new URL(o).host!==req.get("host"))return res.status(403).json({error:"Request origin is not allowed."});}catch{return res.status(403).json({error:"Invalid request origin."});}}next();});
 app.use("/api/",rateLimit({windowMs:900000,limit:100,standardHeaders:"draft-7",legacyHeaders:false}));if(!cloudflareWorker)app.use(express.static(path.join(__dirname,"public")));
 app.get("/api/config",(req,res)=>res.json({smartsuppKey:runtimeEnv.SMARTSUPP_KEY||"",supportEmail:runtimeEnv.SUPPORT_EMAIL||"dkpstructures@gmail.com",termsVersion}));
+function safeVisitorPagePath(value){try{return(new URL(String(value||""),"https://dkp.invalid").pathname||"/").slice(0,500)}catch{return null}}
+function verifySmartsuppWebhook(req){
+ const secret=runtimeEnv.SMARTSUPP_WEBHOOK_SECRET,id=req.get("webhook-id")||"",timestamp=req.get("webhook-timestamp")||"",signatures=req.get("webhook-signature")||"";
+ if(!secret||!id||!timestamp||!signatures||!req.rawBody)return false;
+ const seconds=Number(timestamp);if(!Number.isFinite(seconds)||Math.abs(Date.now()/1000-seconds)>300)return false;
+ // Smartsupp uses Standard Webhooks: decode the whsec_ endpoint secret.
+ let signingKey;
+ try {
+  signingKey=secret.startsWith("whsec_")?Buffer.from(secret.slice(6),"base64"):Buffer.from(secret,"utf8");
+  if(!signingKey.length)return false;
+ }catch{return false;}
+ const expected=crypto.createHmac("sha256",signingKey).update(id+"."+timestamp+".").update(req.rawBody).digest();
+ return signatures.split(/\s+/).some(item=>{const parts=item.split(",");if(parts[0]!=="v1"||!parts[1])return false;const actual=Buffer.from(parts[1],"base64");return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)});
+}
+app.post("/api/webhooks/smartsupp",route(async(req,res)=>{
+ if(!verifySmartsuppWebhook(req))return res.status(401).json({error:"Invalid webhook signature."});
+ const event=req.body||{};
+ if(event.type!=="event_callback"||!["visitor.connected","visitor.disconnected"].includes(event.event))return res.status(202).json({ok:true,ignored:true});
+ const data=event.data||{};const visitor=data.visitor||{};const visitorId=String(visitor.id||data.visitor_id||"").trim();const webhookId=String(req.get("webhook-id")||"").slice(0,200);
+ if(!visitorId||visitorId.length>80||!webhookId)return res.status(400).json({error:"Visitor or webhook identifier is missing."});
+ const pagePath=safeVisitorPagePath(data.page_url||visitor.page_url||visitor.current_page||"");
+ const eventAt=event.timestamp&&!Number.isNaN(Date.parse(event.timestamp))?new Date(event.timestamp).toISOString():null;
+ await pool.query("INSERT INTO visitor_events(webhook_id,visitor_id,event_type,page_path,event_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(webhook_id) DO NOTHING",[webhookId,visitorId,event.event,pagePath,eventAt]);
+ return res.status(200).json({ok:true});
+}));
 app.get("/api/health",route(async(req,res)=>{await pool.query("SELECT 1");res.json({ok:true,service:"DKP Structures API",database:"PostgreSQL"});}));
 app.post("/api/register",rateLimit({windowMs:3600000,limit:8}),route(async(req,res)=>{
  const name=clean(req.body.name),email=clean(req.body.email).toLowerCase(),country=clean(req.body.country),password=String(req.body.password||""),referralCode=clean(req.body.referralCode).toUpperCase();
@@ -295,6 +321,7 @@ app.get("/api/admin/referrals",admin,route(async(req,res)=>{
  const totals=await pool.query("SELECT COUNT(*)::int AS successful_referrals,COALESCE(SUM(points_awarded),0)::int AS points_awarded FROM referrals");
  res.json({referrals:rows.rows,summary:totals.rows[0]});
 }));
+app.get("/api/admin/visitors",admin,route(async(req,res)=>{const result=await pool.query("SELECT DISTINCT ON (visitor_id) visitor_id,event_type,page_path,event_at,received_at FROM visitor_events ORDER BY visitor_id,received_at DESC LIMIT 500");const visitors=result.rows.map(v=>({visitorId:v.visitor_id,status:v.event_type==="visitor.connected"?"online":"offline",page:v.page_path||"Not supplied",lastSeen:v.event_at||v.received_at}));res.json({online:visitors.filter(v=>v.status==="online").length,recent:visitors.sort((a,b)=>new Date(b.lastSeen)-new Date(a.lastSeen)).slice(0,100)});}));
 app.get("/api/admin/support-requests",admin,route(async(req,res)=>res.json({requests:(await pool.query("SELECT * FROM support_requests ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END,id DESC LIMIT 500")).rows})));
 app.patch("/api/admin/support-requests/:id",admin,route(async(req,res)=>{const id=Number(req.params.id),s=clean(req.body.status),note=clean(req.body.adminNote).slice(0,2000);if(!Number.isSafeInteger(id)||id<1||!["open","in_progress","closed"].includes(s))return res.status(400).json({error:"Invalid support request or status."});const c=await pool.connect();try{await c.query("BEGIN");const u=await c.query("UPDATE support_requests SET status=$1,admin_note=$2 WHERE id=$3 RETURNING id",[s,note,id]);if(!u.rowCount){await c.query("ROLLBACK");return res.status(404).json({error:"Support request not found."});}await c.query("INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5)",[req.session.userId,"update_support_request","support_request",id,s]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}res.json({ok:true});}));
 app.post("/api/admin/contributions",admin,route(async(req,res)=>{const sid=clean(req.body.supporterId),amount=Number(req.body.amount),ref=clean(req.body.reference),method=clean(req.body.paymentMethod)||"Customer service recorded",note=clean(req.body.customerServiceNote);if(!Number.isFinite(amount)||amount<100||amount>100000000||ref.length<4||ref.length>120||method.length>100||note.length<8||note.length>1000)return res.status(400).json({error:"Enter a valid amount (minimum USD $100), payment reference, payment method and customer-service confirmation."});const u=(await pool.query("SELECT id FROM users WHERE supporter_id=$1",[sid])).rows[0];if(!u)return res.status(404).json({error:"Supporter not found."});const c=await pool.connect();let id;try{await c.query("BEGIN");id=(await c.query("INSERT INTO contributions(user_id,amount,reference,payment_method,customer_service_note,status) VALUES($1,$2,$3,$4,$5,'pending') RETURNING id",[u.id,amount,ref,method,note])).rows[0].id;await c.query("INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5)",[req.session.userId,"record_pending_contribution","contribution",id,JSON.stringify({reference:ref,paymentMethod:method,amount})]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}res.status(201).json({id,status:"pending",message:"Payment record created as pending. Do not credit the supporter until customer service independently confirms cleared funds."});}));
@@ -306,7 +333,7 @@ app.use("/api",(req,res)=>res.status(404).json({error:"API route not found."}));
 app.use((err,req,res,next)=>{console.error("Request failed:",{path:req.path,method:req.method,message:err?.message,code:err?.code});if(res.headersSent)return next(err);res.status(500).json({error:"An unexpected server error occurred.",diagnostic:{path:req.path,message:String(err?.message||"Unknown error").slice(0,240),code:err?.code||null}});});
 async function init(){
  if(cloudflareWorker){
-  const requiredTables=["users","contributions","support_requests","audit_logs","user_sessions","password_reset_tokens","announcements","announcement_comments","complaints","referrals"];
+  const requiredTables=["users","contributions","support_requests","audit_logs","user_sessions","password_reset_tokens","announcements","announcement_comments","complaints","referrals","visitor_events"];
   const tableRows=await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
   const available=new Set(tableRows.rows.map(row=>row.table_name));
   const missing=requiredTables.filter(name=>!available.has(name));
@@ -336,6 +363,8 @@ async function init(){
  await pool.query("ALTER TABLE users ALTER COLUMN referral_code SET NOT NULL");
  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code)");
  await pool.query("CREATE TABLE IF NOT EXISTS referrals(id BIGSERIAL PRIMARY KEY,referrer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,referred_user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE RESTRICT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),CONSTRAINT referrals_no_self_referral CHECK(referrer_user_id<>referred_user_id))");
+ await pool.query("CREATE TABLE IF NOT EXISTS visitor_events(id BIGSERIAL PRIMARY KEY,webhook_id VARCHAR(200) UNIQUE NOT NULL,visitor_id VARCHAR(80) NOT NULL,event_type VARCHAR(40) NOT NULL CHECK(event_type IN ('visitor.connected','visitor.disconnected')),page_path VARCHAR(500),event_at TIMESTAMPTZ,received_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+ await pool.query("CREATE INDEX IF NOT EXISTS idx_visitor_events_visitor_received ON visitor_events(visitor_id,received_at DESC)");
  await pool.query("CREATE INDEX IF NOT EXISTS idx_referrals_referrer_created ON referrals(referrer_user_id,created_at DESC)");
  await pool.query("ALTER TABLE referrals ADD COLUMN IF NOT EXISTS points_awarded INTEGER NOT NULL DEFAULT 20 CHECK(points_awarded>=0)");
 }

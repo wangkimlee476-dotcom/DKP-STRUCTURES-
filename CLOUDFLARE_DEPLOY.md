@@ -23,6 +23,7 @@ The Worker requires these runtime values:
 - `SESSION_SECRET`: a newly generated random secret of at least 32 characters, added as a Worker secret. Never commit it or paste it into chat.
 - `SUPPORT_EMAIL`: currently set to `dkpstructures@gmail.com`.
 - `SMARTSUPP_KEY`: the public website widget key, currently present in `wrangler.jsonc`. Confirm it is the correct key for the production Smartsupp account and allowed domain.
+- `SMARTSUPP_WEBHOOK_SECRET`: optional signing secret configured in Smartsupp Webhooks for `visitor.connected` and `visitor.disconnected`. Store it as a Worker secret; never put it in `wrangler.jsonc` or browser code.
 - If transactional email is implemented, configure `RESEND_API_KEY` and `EMAIL_FROM` as Worker secrets/variables according to the email provider's requirements.
 
 Do not add a raw `DATABASE_URL` to the Worker. The Worker reads the connection string through Hyperdrive.
@@ -37,8 +38,11 @@ The Cloudflare Worker intentionally checks for an already-provisioned PostgreSQL
 - `audit_logs`
 - `user_sessions`
 - `password_reset_tokens`
+- `visitor_events` (created only when the visitor-events migration has been applied)
 
-Also confirm the required user columns and the unique partial index `idx_contributions_active_reference` exist. The health endpoint reports schema readiness only after these checks succeed.
+Also confirm the required user columns and the unique partial index `idx_contributions_active_reference` exist.
+
+Before deploying visitor monitoring, review and apply `migrations/2026-12-12-smartsupp-visitor-events.sql` through the controlled Neon migration process. The Worker deliberately refuses to report schema readiness when `visitor_events` is missing. Do not run production migrations without a verified backup and the intended database selected. The health endpoint reports schema readiness only after these checks succeed.
 
 Use a dedicated least-privilege application database role. Verify the Hyperdrive connection uses the intended Neon branch/database, and confirm backups plus a tested restore procedure before accepting supporter data.
 
@@ -67,6 +71,7 @@ After deployment, verify:
 5. A pending or rejected contribution never increases the verified total.
 6. Session persistence works across separate requests and sessions expire as configured.
 7. Smartsupp opens on supported mobile and desktop browsers; email/support-form fallbacks remain available.
+8. If visitor monitoring is enabled, send signed Smartsupp `visitor.connected` and `visitor.disconnected` test events and confirm duplicate webhook IDs are stored once and the admin-only visitor panel displays pseudonymous IDs and page paths.
 
 Use test accounts and test transactions only. Do not create test payment records that could be mistaken for real cleared funds.
 

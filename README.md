@@ -11,10 +11,12 @@ Node.js + Express application with a Cloudflare Workers adapter and PostgreSQL-b
 - Customer-support request submission and admin review.
 - Admin board at `/admin.html` for pending contribution records, one-time verification/rejection and audit logs.
 - Smartsupp widget integration and email/support-form fallbacks.
+- Signed, timestamp-bounded and idempotent Smartsupp visitor webhooks, with a restricted admin visitor-activity panel.
+- A proposed community-housing mission with an explicit pre-launch disclosure; no housing donations are accepted until legal and financial controls are verified.
 - PostgreSQL stores application data and login sessions.
 
 ## Important product and safety notes
-- The application does not process payments. The dashboard total is a record of verified contributions, not a wallet, deposit, investment or withdrawable balance.
+- The application does not process payments. The proposed community-housing mission is not an operating charitable fund and does not currently accept housing donations. The dashboard total is a record of verified contributions, not a wallet, deposit, investment or withdrawable balance.
 - Contributions are voluntary. Recognition levels do not create shares, ownership, loans, deposits, guaranteed returns or other promised benefits.
 - Do not accept real contributions or sensitive personal information until legal review, email verification, secure password recovery, CSRF/security review, backups and restore testing are complete.
 - Public registration creates supporter accounts only; it cannot grant administrator privileges.
@@ -36,7 +38,7 @@ Use branch `rebuild/professional-functional`.
 - Add `SESSION_SECRET` as a Cloudflare Worker secret (random, at least 32 characters); never commit it or paste it into chat.
 - Ensure the production PostgreSQL schema, tables, columns and indexes described in `CLOUDFLARE_DEPLOY.md` have been applied before deployment.
 
-Read `CLOUDFLARE_DEPLOY.md` and `DEPLOYMENT_CHECKLIST.md` before any production launch.
+Read `CLOUDFLARE_DEPLOY.md` and `DEPLOYMENT_CHECKLIST.md` before any production launch. Apply the visitor-event migration only if enabling Smartsupp visitor monitoring, and only after confirming the target Neon database and backup.
 
 ## Local setup
 1. Install Node.js 20 or newer and PostgreSQL.
