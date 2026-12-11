@@ -12,6 +12,8 @@ This is the full Node.js + Express platform, not the static Netlify page.
 - Admin board at `/admin.html`.
 - Admin workflow to create pending contribution records, verify cleared payments manually, credit verified contribution totals once, reject records, and inspect audit logs.
 - Smartsupp website chat integration configured through `SMARTSUPP_KEY`.
+- Signed Smartsupp visitor webhook endpoint (`/api/webhooks/smartsupp`) for visitor arrival/departure events, with a restricted admin visitor-activity panel.
+- Public transparency, pre-launch terms and privacy-notice pages.
 - Direct email support links to **dkpstructures@gmail.com**; if Smartsupp is not connected, the chat button opens an email draft instead.
 
 ## Important: this is a full-stack starter, not a production-certified financial platform
@@ -59,6 +61,9 @@ Set production environment variables in the hosting dashboard:
 - `DATABASE_URL` (Neon PostgreSQL connection string; keep it private)
 - `SUPPORT_EMAIL=dkpstructures@gmail.com`
 - `SMARTSUPP_KEY` (Smartsupp website chat key)
+
+## Fundraising and trust-centre launch requirements
+The public site now labels the campaign as in preparation and links to transparency, pre-launch terms and privacy pages. These are disclosure drafts, not proof of legal compliance. Before accepting or soliciting contributions, publish and verify the actual legal recipient name, jurisdiction, registration number, registered address, responsible officers, official registry evidence, approved budget and use-of-funds plan, payment-account ownership, refund/cancellation policy, eligibility/geographic restrictions, risks, governing law, dispute process and a reporting schedule. Obtain legal review for every jurisdiction in which contributions may be solicited. Do not invent registration details, project progress, financial results or spending allocations.
 
 ## Known launch blockers to resolve before public account registration
 - Replace email-based first-registration admin assignment with a private owner invitation/provisioning process.
