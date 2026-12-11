@@ -40,6 +40,8 @@ async function initializeDatabase() {
   await pool.query("CREATE TABLE IF NOT EXISTS audit_logs (id SERIAL PRIMARY KEY, admin_id INTEGER NOT NULL REFERENCES users(id), action VARCHAR(120) NOT NULL, target_type VARCHAR(80) NOT NULL, target_id INTEGER, details TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await pool.query("CREATE TABLE IF NOT EXISTS password_reset_tokens (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash VARCHAR(255) UNIQUE NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_by INTEGER REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await pool.query("CREATE TABLE IF NOT EXISTS user_sessions (sid VARCHAR NOT NULL PRIMARY KEY, sess JSON NOT NULL, expire TIMESTAMP(6) NOT NULL)");
+  await pool.query("CREATE TABLE IF NOT EXISTS visitor_events (id BIGSERIAL PRIMARY KEY, webhook_id VARCHAR(200) UNIQUE NOT NULL, visitor_id VARCHAR(80) NOT NULL, event_type VARCHAR(40) NOT NULL CHECK (event_type IN ('visitor.connected','visitor.disconnected')), page_path VARCHAR(500), event_at TIMESTAMPTZ, received_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_visitor_events_visitor_received ON visitor_events(visitor_id, received_at DESC)");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_contributions_user_status ON contributions(user_id, status)");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_contributions_status_created ON contributions(status, created_at DESC)");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_support_requests_status_created ON support_requests(status, created_at DESC)");
@@ -50,7 +52,7 @@ async function initializeDatabase() {
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "350kb" }));
+app.use(express.json({ limit: "350kb", verify: (req, res, buf) => { req.rawBody = Buffer.from(buf); } }));
 app.use(express.urlencoded({ extended: false, limit: "30kb" }));
 
 app.use(session({
@@ -153,6 +155,49 @@ app.get("/api/config", (req, res) => {
     supportEmail: process.env.SUPPORT_EMAIL || "dkpstructures@gmail.com",
     termsVersion
   });
+});
+
+
+function safePagePath(value) {
+  try { return (new URL(String(value || "")).pathname || "/").slice(0, 500); }
+  catch { return null; }
+}
+function verifySmartsuppWebhook(req) {
+  const secret = process.env.SMARTSUPP_WEBHOOK_SECRET;
+  const id = req.get("webhook-id") || "";
+  const timestamp = req.get("webhook-timestamp") || "";
+  const signatures = req.get("webhook-signature") || "";
+  if (!secret || !id || !timestamp || !signatures || !req.rawBody) return false;
+  const seconds = Number(timestamp);
+  if (!Number.isFinite(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) return false;
+  const expected = crypto.createHmac("sha256", secret)
+    .update(id + "." + timestamp + "." + req.rawBody.toString("utf8")).digest("base64");
+  return signatures.split(" ").some(item => {
+    const parts = item.split(",");
+    if (parts[0] !== "v1" || !parts[1]) return false;
+    const actual = Buffer.from(parts[1]), wanted = Buffer.from(expected);
+    return actual.length === wanted.length && crypto.timingSafeEqual(actual, wanted);
+  });
+}
+app.post("/api/webhooks/smartsupp", async (req, res, next) => {
+  try {
+    if (!verifySmartsuppWebhook(req)) return res.status(401).json({ error: "Invalid webhook signature." });
+    const event = req.body || {};
+    if (event.type !== "event_callback" || !["visitor.connected", "visitor.disconnected"].includes(event.event)) {
+      return res.status(202).json({ ok: true, ignored: true });
+    }
+    const data = event.data || {}, visitor = data.visitor || {};
+    const visitorId = String(visitor.id || data.visitor_id || "").trim();
+    const webhookId = String(req.get("webhook-id")).slice(0, 200);
+    if (!visitorId || visitorId.length > 80) return res.status(400).json({ error: "Visitor identifier is missing." });
+    const pagePath = safePagePath(data.page_url || visitor.page_url || visitor.current_page || "");
+    const eventAt = event.timestamp && !Number.isNaN(Date.parse(event.timestamp)) ? new Date(event.timestamp).toISOString() : null;
+    await pool.query(
+      "INSERT INTO visitor_events(webhook_id,visitor_id,event_type,page_path,event_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(webhook_id) DO NOTHING",
+      [webhookId, visitorId, event.event, pagePath, eventAt]
+    );
+    return res.status(200).json({ ok: true });
+  } catch (err) { next(err); }
 });
 
 app.get("/api/health", async (req, res, next) => {
@@ -339,6 +384,23 @@ app.get("/api/admin/summary", requireAdmin, async (req, res, next) => {
       rejectedContributions: rejected.rows[0].n,
       verifiedTotal: Number(verified.rows[0].n || 0)
     });
+  } catch (err) { next(err); }
+});
+
+
+app.get("/api/admin/visitors", requireAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT DISTINCT ON (visitor_id) visitor_id,event_type,page_path,event_at,received_at FROM visitor_events ORDER BY visitor_id,received_at DESC LIMIT 500"
+    );
+    const visitors = result.rows.map(v => ({
+      visitorId: v.visitor_id,
+      status: v.event_type === "visitor.connected" ? "online" : "offline",
+      page: v.page_path || "Not supplied",
+      lastSeen: v.event_at || v.received_at
+    }));
+    res.json({ online: visitors.filter(v => v.status === "online").length,
+      recent: visitors.sort((a,b) => new Date(b.lastSeen)-new Date(a.lastSeen)).slice(0,100) });
   } catch (err) { next(err); }
 });
 
