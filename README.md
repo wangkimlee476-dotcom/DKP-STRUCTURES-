@@ -38,7 +38,7 @@ Use branch `rebuild/professional-functional`.
 - Add `SESSION_SECRET` as a Cloudflare Worker secret (random, at least 32 characters); never commit it or paste it into chat.
 - Ensure the production PostgreSQL schema, tables, columns and indexes described in `CLOUDFLARE_DEPLOY.md` have been applied before deployment.
 
-Read `CLOUDFLARE_DEPLOY.md` and `DEPLOYMENT_CHECKLIST.md` before any production launch.
+Read `CLOUDFLARE_DEPLOY.md` and `DEPLOYMENT_CHECKLIST.md` before any production launch. Apply the visitor-event migration only if enabling Smartsupp visitor monitoring, and only after confirming the target Neon database and backup.
 
 ## Local setup
 1. Install Node.js 20 or newer and PostgreSQL.
