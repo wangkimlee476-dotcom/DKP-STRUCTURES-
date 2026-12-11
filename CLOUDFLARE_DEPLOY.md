@@ -40,7 +40,9 @@ The Cloudflare Worker intentionally checks for an already-provisioned PostgreSQL
 - `password_reset_tokens`
 - `visitor_events` (created by the application schema initialization)\n- `visitor_events` (created by the application schema initialization when visitor tracking is enabled)
 
-Also confirm the required user columns and the unique partial index `idx_contributions_active_reference` exist. The health endpoint reports schema readiness only after these checks succeed.
+Also confirm the required user columns and the unique partial index `idx_contributions_active_reference` exist.
+
+Before deploying visitor monitoring, review and apply `migrations/2026-12-12-smartsupp-visitor-events.sql` through the controlled Neon migration process. The Worker deliberately refuses to report schema readiness when `visitor_events` is missing. Do not run production migrations without a verified backup and the intended database selected. The health endpoint reports schema readiness only after these checks succeed.
 
 Use a dedicated least-privilege application database role. Verify the Hyperdrive connection uses the intended Neon branch/database, and confirm backups plus a tested restore procedure before accepting supporter data.
 
