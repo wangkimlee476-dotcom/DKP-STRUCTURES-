@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DKP Structures · Visitor activity</title>
+<style>
+:root{color-scheme:light;--green:#073b2b;--gold:#d6ad52;--paper:#f4f6f3;--line:#dfe7e1}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font:15px/1.5 system-ui,Arial;color:#14221c}
+header{background:#101c18;color:#fff;padding:18px 22px}main{max-width:1150px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+input,button{font:inherit;padding:11px 13px;border-radius:9px;border:1px solid var(--line)}
+input{display:block;width:100%;margin:6px 0 12px}button{cursor:pointer;background:var(--green);color:white;border:0;font-weight:700}
+button.secondary{background:#e9efeb;color:var(--green);border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.metric{font-size:27px;font-weight:800;color:var(--green)}.muted{color:#64736b}.error{color:#a32727}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);vertical-align:top}
+.table-wrap{overflow:auto}.pill{display:inline-block;padding:3px 9px;border-radius:20px;background:#edf4ef;color:#176b3a;font-size:12px;font-weight:700}
+#events{padding-left:20px}small{color:#64736b}
+</style></head>
+<body>
+<header><strong>DKP STRUCTURES</strong> · Website visitor activity</header>
+<main>
+<section id="loginCard" class="card">
+<h2>Administrator sign in</h2><p class="muted">Use your existing DKP Structures administrator account.</p>
+<form id="loginForm"><label>Email</label><input name="email" type="email" required autocomplete="username"><label>Password</label><input name="password" type="password" required autocomplete="current-password"><button>Sign in</button></form><p id="loginMessage" class="error" aria-live="polite"></p>
+</section>
+<section id="app" hidden>
+<div class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><h2 style="margin:0">Visitor activity</h2><p class="muted">Anonymous, consented website visits. Online means a page view was received in the last two minutes.</p></div><button id="refresh" type="button">Refresh</button></div>
+<div class="grid"><div><div class="muted">Recorded visitor IDs</div><div class="metric" id="total">—</div></div><div><div class="muted">Currently active</div><div class="metric" id="online">—</div></div><div><div class="muted">Latest page views</div><div class="metric" id="views">—</div></div></div></div>
+<div class="card"><h3>Recent visitors</h3><div class="table-wrap"><table><thead><tr><th>Status</th><th>First seen</th><th>Last seen</th><th>Latest page</th><th>Device / browser</th><th>Visits</th><th>History</th></tr></thead><tbody id="rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></div>
+<div class="card"><h3>Selected visitor page history</h3><p id="selected" class="muted">Choose “View history” beside a visitor.</p><ol id="events"></ol></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(url,opts={}){const r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Request failed ("+r.status+")");return d;}
+function cell(tr,value){const td=document.createElement("td");td.textContent=value??"—";tr.appendChild(td);return td;}
+function fmt(v){return v?new Date(v).toLocaleString():"—";}
+async function load(){const d=await api("/api/admin/visitors?limit=200");$("total").textContent=d.visitors.length;$("online").textContent=d.visitors.filter(x=>x.is_online).length;$("views").textContent=d.visitors.reduce((n,x)=>n+Number(x.visit_count||0),0);const body=$("rows");body.textContent="";for(const v of d.visitors){const tr=document.createElement("tr");const status=cell(tr,v.is_online?"ONLINE":"SEEN");if(v.is_online){const p=document.createElement("span");p.className="pill";p.textContent="LIVE";status.replaceChildren(p);}cell(tr,fmt(v.first_seen));cell(tr,fmt(v.last_seen));cell(tr,v.last_page);cell(tr,[v.device_type,v.browser,v.operating_system].join(" · "));cell(tr,v.visit_count);const action=cell(tr,"");const b=document.createElement("button");b.className="secondary";b.textContent="View history";b.addEventListener("click",()=>history(v.visitor_id));action.appendChild(b);body.appendChild(tr);}if(!d.visitors.length){const tr=document.createElement("tr");cell(tr,"No consented visits have been recorded yet.");body.appendChild(tr);}}
+async function history(id){$("selected").textContent="Visitor "+id;$("events").textContent="";const d=await api("/api/admin/visitors/"+encodeURIComponent(id)+"/events");for(const e of d.events){const li=document.createElement("li");li.textContent=fmt(e.created_at)+" · "+e.page_url;$("events").appendChild(li);}}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);try{await api("/api/login",{method:"POST",body:JSON.stringify({email:f.get("email"),password:f.get("password")})});$("loginCard").hidden=true;$("app").hidden=false;await load();}catch(err){$("loginMessage").textContent=err.message;}});
+$("refresh").addEventListener("click",()=>load().catch(e=>alert(e.message)));
+</script></body></html>
