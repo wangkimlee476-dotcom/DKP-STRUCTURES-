@@ -164,7 +164,7 @@ app.get("/api/config", (req, res) => {
 function classifyVisitorAgent(ua) {
   const x = String(ua || "");
   const device = /ipad|tablet/i.test(x) ? "tablet" : /mobile|iphone|android/i.test(x) ? "mobile" : "desktop";
-  const browser = /Edg\\//.test(x) ? "Edge" : /Firefox\\//.test(x) ? "Firefox" : /Chrome\\//.test(x) ? "Chrome" : /Safari\\//.test(x) ? "Safari" : "Other";
+  const browser = x.includes("Edg/") ? "Edge" : x.includes("Firefox/") ? "Firefox" : x.includes("Chrome/") ? "Chrome" : x.includes("Safari/") ? "Safari" : "Other";
   const os = /Windows/i.test(x) ? "Windows" : /Android/i.test(x) ? "Android" : /iPhone|iPad|iOS/i.test(x) ? "iOS" : /Mac OS/i.test(x) ? "macOS" : /Linux/i.test(x) ? "Linux" : "Other";
   return { device, browser, os };
 }
@@ -175,7 +175,7 @@ app.post("/api/visitor-events", rateLimit({ windowMs: 60 * 1000, limit: 60 }), a
     const pageUrl = clean(req.body.pageUrl);
     const referrer = clean(req.body.referrer);
     const eventType = clean(req.body.eventType || "page_view");
-    if (!/^[a-f0-9-]{36}$/i.test(visitorId) || !/^https?:\\/\\//i.test(pageUrl) || pageUrl.length > 2048 || referrer.length > 2048 || eventType !== "page_view") {
+    if (!/^[a-f0-9-]{36}$/i.test(visitorId) || !(pageUrl.startsWith("https://") || pageUrl.startsWith("http://")) || pageUrl.length > 2048 || referrer.length > 2048 || eventType !== "page_view") {
       return res.status(400).json({ error: "Invalid visitor event." });
     }
     const ua = String(req.get("user-agent") || "").slice(0, 500);
