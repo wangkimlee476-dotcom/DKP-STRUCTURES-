@@ -103,9 +103,9 @@ footer{background:#101c18;color:white;text-align:center;padding:30px}
 <h2>Development initiative</h2>
 <div class="notice"><b>Campaign preparation notice:</b> The proposed minimum contribution is <b>USD $100 per transaction</b>. This website does not accept or process payments. Do not transfer funds until the campaign recipient, verified legal identity, approved budget, payment-account ownership, refund policy and final contribution terms have been published and independently checked. Contributions are voluntary and do not represent shares, loans, deposits, ownership or guaranteed financial returns.</div>
 <div class="card" style="margin-top:16px">
-<h3>Interested in making a contribution?</h3>
-<p class="muted">Select the button below to request available payment methods from customer support. No deposit is taken on this website.</p>
-<button class="btn" id="depositOptionsBtn" type="button">Make a deposit · Request payment options</button>
+<h3>Review the campaign before contributing</h3>
+<p class="muted">The campaign is still being prepared. Ask customer support for the current verification documents and campaign status. No payment instructions are being issued at this stage.</p>
+<button class="btn" id="depositOptionsBtn" type="button">Ask about campaign readiness</button>
 </div>
 <h3>Proposed planning target: USD $1,000,000</h3>
 <p class="muted">Planning figure only — not funds raised. No verified fundraising total is being represented here.</p>
@@ -209,8 +209,8 @@ footer{background:#101c18;color:white;text-align:center;padding:30px}
 <h3>Contribution history</h3>
 <p class="muted">This total records contributions independently confirmed as received. It is not a cash wallet, bank deposit, withdrawable balance, savings account or investment account.</p>
 <div id="history" class="muted">No contributions recorded.</div><h3>My support requests & replies</h3><div id="mySupportRequests" class="muted">Sign in to view your support requests and replies.</div>
-<p class="muted">Ready to contribute? Request the payment options available in your country first.</p>
-<button id="dashboardDepositBtn" class="btn" type="button">Make a deposit · Ask customer support</button>
+<p class="muted">Before considering a contribution, review the published legal identity, budget and final terms. The campaign is currently in preparation.</p>
+<button id="dashboardDepositBtn" class="btn" type="button">Ask about campaign readiness</button>
 <button id="logout" class="ghost" type="button">Log out</button>
 </div>
 </div>
@@ -243,7 +243,7 @@ footer{background:#101c18;color:white;text-align:center;padding:30px}
 <input name="country" required>
 <label>Request type</label>
 <select name="type">
-<option value="payment_methods">Available payment methods</option>
+<option value="general">Campaign documentation and status</option>
 <option value="account">Account help</option>
 <option value="general">General question</option>
 </select>
@@ -544,11 +544,11 @@ function openPaymentOptionsRequest() {
   const type = form.querySelector('[name="type"]');
   const msg = form.querySelector('[name="message"]');
 
-  if (type) type.value = "payment_methods";
+  if (type) type.value = "general";
 
   if (msg) {
     msg.value =
-      "I would like to make a contribution. Please tell me which payment methods are currently available in my country and provide the official payment instructions. I understand that the minimum contribution is USD $100 and that no payment is made through this website.";
+      "I would like to review the campaign readiness documents, legal recipient details, approved budget, contribution terms and current project status. Please let me know when these disclosures are available. I understand the campaign is in preparation and no payment should be made at this stage.";
   }
 
   for (const field of ["name", "email", "country"]) {
