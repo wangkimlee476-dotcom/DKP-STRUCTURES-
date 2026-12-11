@@ -61,6 +61,7 @@ body.dark-theme .notice{background:#332d1d;color:#f4e6bd;border-color:#66552e}
 #authMessage{min-height:24px;margin:14px 0 0}
 [hidden]{display:none!important}
 footer{background:#101c18;color:white;text-align:center;padding:30px}
+.cookie-notice{position:fixed;left:16px;right:16px;bottom:16px;z-index:120;background:#101c18;color:#fff;border:1px solid #d6ad52;border-radius:16px;padding:18px;box-shadow:0 12px 36px #0005;max-width:760px;margin:auto}.cookie-notice p{margin:0 0 12px}.cookie-actions{display:flex;gap:10px;flex-wrap:wrap}.cookie-actions button{border-radius:10px}.cookie-accept{background:#d6ad52;color:#17231c}.cookie-reject{background:#263a31;color:#fff;border:1px solid #65766d}
 @media(max-width:700px){.nav{align-items:flex-start;flex-direction:column}.hero{padding:45px 22px}.links{gap:10px}}
 </style>
 </head>
@@ -251,6 +252,12 @@ footer{background:#101c18;color:white;text-align:center;padding:30px}
 </div>
 </section>
 </main>
+
+<aside id="visitorConsent" class="cookie-notice" hidden aria-label="Visitor analytics consent">
+  <p><strong>Help us improve DKP STRUCTURES</strong></p>
+  <p>With your permission, we record anonymous page visits, visit times, pages viewed, referrer, and basic device/browser type so we can understand website traffic. We do not record names, email addresses, or raw IP addresses through this visitor log. You can reject optional analytics and still use the website and live chat.</p>
+  <div class="cookie-actions"><button id="allowVisitorAnalytics" class="cookie-accept" type="button">Allow visitor analytics</button><button id="rejectVisitorAnalytics" class="cookie-reject" type="button">Reject optional analytics</button></div>
+</aside>
 
 <footer>
 DKP STRUCTURES · Informational company-development website · No online payments accepted<br>
@@ -575,6 +582,38 @@ $("supportForm").addEventListener("submit", async e => {
     message("supportMessage", x.message);
   }
 });
+
+// Consent-based anonymous website visitor recording.
+(function initVisitorRecording(){
+  const consentKey = "dkp_visitor_analytics_consent";
+  const visitorKey = "dkp_visitor_analytics_id";
+  const banner = $("visitorConsent");
+  const consent = localStorage.getItem(consentKey);
+  if (!consent && banner) banner.hidden = false;
+  function visitorId(){
+    let id = localStorage.getItem(visitorKey);
+    if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16);})); localStorage.setItem(visitorKey,id); }
+    return id;
+  }
+  function recordPage(){
+    if (localStorage.getItem(consentKey) !== "granted") return;
+    const payload = JSON.stringify({visitorId:visitorId(),pageUrl:location.href.slice(0,2048),referrer:document.referrer.slice(0,2048),eventType:"page_view"});
+    fetch("/api/visitor-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:payload,keepalive:true}).catch(()=>{});
+  }
+  $("allowVisitorAnalytics")?.addEventListener("click",()=>{
+    localStorage.setItem(consentKey,"granted");
+    banner.hidden = true;
+    if (typeof window.smartsupp === "function") window.smartsupp("analyticsConsent",true);
+    recordPage();
+  });
+  $("rejectVisitorAnalytics")?.addEventListener("click",()=>{
+    localStorage.setItem(consentKey,"denied");
+    banner.hidden = true;
+    if (typeof window.smartsupp === "function") window.smartsupp("analyticsConsent",false);
+  });
+  if (consent === "granted") recordPage();
+  window.addEventListener("hashchange",recordPage);
+})();
 
 // Standard Smartsupp embed: initialize automatically on page load.
 // The chat button only opens the already-initialized widget.
