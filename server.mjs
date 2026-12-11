@@ -101,7 +101,7 @@ function verifySmartsuppWebhook(req){
   if(!signingKey.length)return false;
  }catch{return false;}
  const expected=crypto.createHmac("sha256",signingKey).update(id+"."+timestamp+".").update(req.rawBody).digest();
- return signatures.split(/\\s+/).some(item=>{const parts=item.split(",");if(parts[0]!=="v1"||!parts[1])return false;const actual=Buffer.from(parts[1],"base64");return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)});
+ return signatures.split(/\s+/).some(item=>{const parts=item.split(",");if(parts[0]!=="v1"||!parts[1])return false;const actual=Buffer.from(parts[1],"base64");return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)});
 }
 app.post("/api/webhooks/smartsupp",route(async(req,res)=>{
  if(!verifySmartsuppWebhook(req))return res.status(401).json({error:"Invalid webhook signature."});
