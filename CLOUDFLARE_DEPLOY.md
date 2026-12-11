@@ -38,7 +38,7 @@ The Cloudflare Worker intentionally checks for an already-provisioned PostgreSQL
 - `audit_logs`
 - `user_sessions`
 - `password_reset_tokens`
-- `visitor_events` (created by the application schema initialization)\n- `visitor_events` (created by the application schema initialization when visitor tracking is enabled)
+- `visitor_events` (created only when the visitor-events migration has been applied)
 
 Also confirm the required user columns and the unique partial index `idx_contributions_active_reference` exist.
 
