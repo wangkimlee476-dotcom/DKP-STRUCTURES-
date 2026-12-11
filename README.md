@@ -41,6 +41,8 @@ Requirements: Node.js 20+.
 6. Set `SUPPORT_EMAIL=dkpstructures@gmail.com`.
 7. Redeploy/restart the app and test the blue chat button from a separate browser/device.
 8. Add actual support agents, set staffed hours, and configure the welcome/offline messages in Smartsupp.
+9. To receive a phone alert when someone visits, install/sign in to the Smartsupp mobile app, set your agent status to **Online**, then open **Settings → Notifications** and enable push notifications for **incoming visitors**. Also allow Smartsupp notifications in Android system settings and allow the app to run in the background. Chat-message alerts alone are not the same as incoming-visitor alerts.
+10. Optional website visitor event logging: Smartsupp webhooks are available on Plus and higher plans (or during an eligible trial). In Smartsupp open **Settings → Webhooks**, add `https://YOUR-PUBLIC-DOMAIN/api/webhooks/smartsupp`, select `visitor.connected` and `visitor.disconnected`, save, and copy that endpoint's signing secret into the hosting environment as `SMARTSUPP_WEBHOOK_SECRET`. Send a test event. The endpoint verifies the signed request and stores only a pseudonymous visitor ID, connect/disconnect event, page path (without query string) and timestamp. Do not put the webhook secret in frontend code or share it in chat.
 
 ## Customer support
 - Public support email: **dkpstructures@gmail.com**
