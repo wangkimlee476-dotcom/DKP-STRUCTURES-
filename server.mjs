@@ -71,6 +71,7 @@ app.use((req,res,next)=>{
       let offset=0;
       for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
       const bodyText=new TextDecoder().decode(bytes);
+      req.rawBody=bytes.slice();
       if(contentType==="application/json"){
         req.body=bodyText?JSON.parse(bodyText):{};
         if(!req.body||typeof req.body!=="object"||Array.isArray(req.body))throw new Error("JSON body must be an object.");
