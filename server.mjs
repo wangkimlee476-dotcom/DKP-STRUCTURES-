@@ -89,6 +89,25 @@ app.use(session({store:new PgSession({pool,tableName:"user_sessions",createTable
 app.use("/api",(req,res,next)=>{if(!["POST","PUT","PATCH","DELETE"].includes(req.method))return next();if(String(req.get("sec-fetch-site")||"").toLowerCase()==="cross-site")return res.status(403).json({error:"Cross-site requests are not allowed."});const o=req.get("origin");if(o){try{if(new URL(o).host!==req.get("host"))return res.status(403).json({error:"Request origin is not allowed."});}catch{return res.status(403).json({error:"Invalid request origin."});}}next();});
 app.use("/api/",rateLimit({windowMs:900000,limit:100,standardHeaders:"draft-7",legacyHeaders:false}));if(!cloudflareWorker)app.use(express.static(path.join(__dirname,"public")));
 app.get("/api/config",(req,res)=>res.json({smartsuppKey:runtimeEnv.SMARTSUPP_KEY||"",supportEmail:runtimeEnv.SUPPORT_EMAIL||"dkpstructures@gmail.com",termsVersion}));
+function safeVisitorPagePath(value){try{return(new URL(String(value||""),"https://dkp.invalid").pathname||"/").slice(0,500)}catch{return null}}
+function verifySmartsuppWebhook(req){
+ const secret=runtimeEnv.SMARTSUPP_WEBHOOK_SECRET,id=req.get("webhook-id")||"",timestamp=req.get("webhook-timestamp")||"",signatures=req.get("webhook-signature")||"";
+ if(!secret||!id||!timestamp||!signatures||!req.rawBody)return false;
+ const seconds=Number(timestamp);if(!Number.isFinite(seconds)||Math.abs(Date.now()/1000-seconds)>300)return false;
+ const expected=crypto.createHmac("sha256",secret).update(id+"."+timestamp+".").update(req.rawBody).digest("base64");
+ return signatures.split(" ").some(item=>{const parts=item.split(",");if(parts[0]!=="v1"||!parts[1])return false;const actual=Buffer.from(parts[1]);const wanted=Buffer.from(expected);return actual.length===wanted.length&&crypto.timingSafeEqual(actual,wanted)});
+}
+app.post("/api/webhooks/smartsupp",route(async(req,res)=>{
+ if(!verifySmartsuppWebhook(req))return res.status(401).json({error:"Invalid webhook signature."});
+ const event=req.body||{};
+ if(event.type!=="event_callback"||!["visitor.connected","visitor.disconnected"].includes(event.event))return res.status(202).json({ok:true,ignored:true});
+ const data=event.data||{};const visitor=data.visitor||{};const visitorId=String(visitor.id||data.visitor_id||"").trim();const webhookId=String(req.get("webhook-id")||"").slice(0,200);
+ if(!visitorId||visitorId.length>80||!webhookId)return res.status(400).json({error:"Visitor or webhook identifier is missing."});
+ const pagePath=safeVisitorPagePath(data.page_url||visitor.page_url||visitor.current_page||"");
+ const eventAt=event.timestamp&&!Number.isNaN(Date.parse(event.timestamp))?new Date(event.timestamp).toISOString():null;
+ await pool.query("INSERT INTO visitor_events(webhook_id,visitor_id,event_type,page_path,event_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(webhook_id) DO NOTHING",[webhookId,visitorId,event.event,pagePath,eventAt]);
+ return res.status(200).json({ok:true});
+}));
 app.get("/api/health",route(async(req,res)=>{await pool.query("SELECT 1");res.json({ok:true,service:"DKP Structures API",database:"PostgreSQL"});}));
 app.post("/api/register",rateLimit({windowMs:3600000,limit:8}),route(async(req,res)=>{
  const name=clean(req.body.name),email=clean(req.body.email).toLowerCase(),country=clean(req.body.country),password=String(req.body.password||""),referralCode=clean(req.body.referralCode).toUpperCase();
