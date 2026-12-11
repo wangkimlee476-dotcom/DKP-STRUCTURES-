@@ -94,8 +94,14 @@ function verifySmartsuppWebhook(req){
  const secret=runtimeEnv.SMARTSUPP_WEBHOOK_SECRET,id=req.get("webhook-id")||"",timestamp=req.get("webhook-timestamp")||"",signatures=req.get("webhook-signature")||"";
  if(!secret||!id||!timestamp||!signatures||!req.rawBody)return false;
  const seconds=Number(timestamp);if(!Number.isFinite(seconds)||Math.abs(Date.now()/1000-seconds)>300)return false;
- const expected=crypto.createHmac("sha256",secret).update(id+"."+timestamp+".").update(req.rawBody).digest("base64");
- return signatures.split(" ").some(item=>{const parts=item.split(",");if(parts[0]!=="v1"||!parts[1])return false;const actual=Buffer.from(parts[1]);const wanted=Buffer.from(expected);return actual.length===wanted.length&&crypto.timingSafeEqual(actual,wanted)});
+ // Smartsupp uses Standard Webhooks: decode the whsec_ endpoint secret.
+ let signingKey;
+ try {
+  signingKey=secret.startsWith("whsec_")?Buffer.from(secret.slice(6),"base64"):Buffer.from(secret,"utf8");
+  if(!signingKey.length)return false;
+ }catch{return false;}
+ const expected=crypto.createHmac("sha256",signingKey).update(id+"."+timestamp+".").update(req.rawBody).digest();
+ return signatures.split(/\\s+/).some(item=>{const parts=item.split(",");if(parts[0]!=="v1"||!parts[1])return false;const actual=Buffer.from(parts[1],"base64");return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)});
 }
 app.post("/api/webhooks/smartsupp",route(async(req,res)=>{
  if(!verifySmartsuppWebhook(req))return res.status(401).json({error:"Invalid webhook signature."});
