@@ -194,8 +194,8 @@ export default {
           if (typeof value === "string" && value.trim()) forwardedHeaders.set(name, value.trim());
           else forwardedHeaders.delete(name);
         }
-        const apiRequest = new Request(request, { headers: forwardedHeaders });
-        return await nodeHandler.fetch(apiRequest, env, ctx);
+        request = new Request(request, { headers: forwardedHeaders });
+        return await nodeHandler.fetch(request, env, ctx);
       });
     } catch (error) {
       const failureStage = error?.dkpStartupStage || stage;
