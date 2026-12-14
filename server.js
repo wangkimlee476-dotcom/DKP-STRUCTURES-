@@ -36,6 +36,7 @@ app.get("/api/public-support",route(async(req,res)=>{
   registeredSupporters:Number(users.rows[0]?.total||0),
   verifiedContributions:Number(contributions.rows[0]?.count||0),
   verifiedTotal:Number(contributions.rows[0]?.total||0),
+  topSupporter:(await pool.query("SELECT u.full_name AS name,u.avatar_data AS avatar,COALESCE(SUM(c.amount),0)::numeric AS verified_total FROM users u JOIN contributions c ON c.user_id=u.id AND c.status='verified' WHERE u.role='supporter' AND u.public_profile=TRUE GROUP BY u.id,u.full_name,u.avatar_data HAVING COALESCE(SUM(c.amount),0)>0 ORDER BY verified_total DESC,u.created_at ASC LIMIT 1")).rows.map(x=>({name:x.name,avatar:x.avatar,verifiedTotal:Number(x.verified_total)}))[0]||null,
   supporters:(await pool.query("SELECT full_name AS name,avatar_data AS avatar FROM users WHERE role='supporter' AND public_profile=TRUE ORDER BY created_at DESC LIMIT 16")).rows
  });
 }));
