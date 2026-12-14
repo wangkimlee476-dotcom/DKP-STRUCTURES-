@@ -722,7 +722,7 @@ async function loadPublicSupportFigures() {
         const card=document.createElement("div");card.className="supporter-photo";
         if(person.avatar){const img=document.createElement("img");img.src=person.avatar;img.alt="Supporter profile photo";card.appendChild(img);}
         else{const initial=document.createElement("span");initial.className="supporter-initial";initial.textContent=(person.name||"S").trim().charAt(0).toUpperCase();card.appendChild(initial);}
-        const label=document.createElement("span");label.textContent=(person.name||"Supporter").trim().split(/\\s+/)[0];card.appendChild(label);gallery.appendChild(card);
+        const label=document.createElement("span");label.textContent=(person.name||"Supporter").trim().split(/\s+/)[0];card.appendChild(label);gallery.appendChild(card);
       });
       if(!gallery.children.length){const empty=document.createElement("span");empty.className="supporter-gallery-empty";empty.textContent="No supporters have chosen to display their profiles yet.";gallery.appendChild(empty);}
     }
