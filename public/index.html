@@ -187,6 +187,22 @@ button{letter-spacing:.005em}
 .future-share-status h3{margin:0 0 8px;color:#f0d58e}
 .future-share-status p{margin:6px 0}
 @media(max-width:700px){.future-share-math{grid-template-columns:1fr 1fr}}
+.support-community-card{background:linear-gradient(135deg,#102b22,#1d4736);color:#fff;border-radius:24px;padding:clamp(20px,4vw,34px);box-shadow:0 18px 44px #102b221c}
+.support-community-heading{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
+.support-community-kicker{font-size:11px;letter-spacing:.16em;font-weight:800;color:#e2c38d}
+.support-community-heading h3{font-size:clamp(23px,3vw,32px);margin:10px 0 6px;color:#fff}
+.support-community-heading p{margin:0;color:#e0e9e3;max-width:620px}
+.support-community-mark{font-size:38px;color:#d9bd88}
+.support-community-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:24px 0 14px}
+.support-community-metrics>div{background:#ffffff12;border:1px solid #ffffff24;border-radius:15px;padding:16px;min-width:0}
+.support-community-metrics strong{display:block;color:#f0d58e;font-size:clamp(21px,3vw,30px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.support-community-metrics span{display:block;color:#edf2ee;font-size:13px;margin-top:5px}
+.support-community-note{color:#dfe9e2;font-size:13px;margin:12px 0}
+.support-community-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}
+.support-community-actions .btn{display:inline-block;text-decoration:none}
+.support-community-actions>a:last-child{color:#f0d58e;font-weight:700}
+@media(max-width:650px){.support-community-metrics{grid-template-columns:1fr}.support-community-heading{gap:8px}.support-community-mark{font-size:26px}}
+
 
 </style>
 <style id="dkp-language-style">.dkp-language-select{max-width:190px;min-width:132px;padding:8px 10px;border:1px solid #c5a46d;border-radius:9px;background:#fff;color:#14263d;font:600 13px system-ui;z-index:10001}.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}body{top:0!important}#google_translate_element{display:none!important}@media(max-width:700px){.dkp-language-select{max-width:150px;min-width:120px;margin:6px 0}}</style><!-- Smartsupp official visitor tracking code -->
@@ -332,6 +348,25 @@ window.smartsupp || (function(d) {
 </div>
 <h3>Proposed planning target: USD $1,000,000</h3>
 <p class="muted">Planning figure only — not funds raised.</p>
+</section>
+
+<section id="supporter-community" class="section">
+<h2>Our Supporter Community</h2>
+<p class="muted">See the community growing around DKP STRUCTURES. These figures are loaded from our records and include supporter accounts and contributions verified by our administration team.</p>
+<div class="support-community-card">
+  <div class="support-community-heading">
+    <div><span class="support-community-kicker">DKP STRUCTURES · COMMUNITY UPDATE</span><h3>Building together, one step at a time.</h3><p>Every registered supporter helps grow the community around our construction and development vision.</p></div>
+    <span class="support-community-mark" aria-hidden="true">◆</span>
+  </div>
+  <div class="support-community-metrics" aria-live="polite">
+    <div><strong id="publicSupporters">—</strong><span>Registered supporters</span></div>
+    <div><strong id="publicContributionCount">—</strong><span>Verified contributions</span></div>
+    <div><strong id="publicContributionTotal">—</strong><span>Verified amount recorded</span></div>
+  </div>
+  <p class="support-community-note" id="publicSupportMessage">Loading the latest verified community figures…</p>
+  <div class="support-community-actions"><a class="btn" href="#account" onclick="document.getElementById('registerTab').click()">Join the community</a><a href="#recognition">Supporter recognition</a></div>
+</div>
+<p class="muted" style="font-size:13px">Figures update from the platform records. Registered accounts are not necessarily contributors. Only contributions independently verified by the administration team are included in the verified contribution figures. No donations or payments are processed on this website.</p>
 </section>
 
 <section id="account" class="section">
@@ -666,6 +701,33 @@ $("loginForm").addEventListener("submit", async e => {
     message("authMessage", x.message);
   }
 });
+
+async function loadPublicSupportFigures() {
+  const supporters = $("publicSupporters");
+  const count = $("publicContributionCount");
+  const total = $("publicContributionTotal");
+  const note = $("publicSupportMessage");
+  if (!supporters || !count || !total || !note) return;
+  try {
+    const data = await api("/api/public-support");
+    supporters.textContent = Number(data.registeredSupporters || 0).toLocaleString();
+    count.textContent = Number(data.verifiedContributions || 0).toLocaleString();
+    total.textContent = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(data.verifiedTotal || 0));
+    if (Number(data.verifiedContributions || 0) > 0) {
+      note.textContent = "The figures above reflect contribution records confirmed by the DKP STRUCTURES administration team.";
+    } else if (Number(data.registeredSupporters || 0) > 0) {
+      note.textContent = "People have started joining the supporter community. No contributions have been verified yet.";
+    } else {
+      note.textContent = "The supporter community is at its beginning. You can be among the first to register and follow the initiative.";
+    }
+  } catch (error) {
+    supporters.textContent = "—";
+    count.textContent = "—";
+    total.textContent = "—";
+    note.textContent = "Community figures are temporarily unavailable. Please check back later.";
+  }
+}
+loadPublicSupportFigures();
 
 function openPaymentOptionsRequest() {
   location.hash = "support";
