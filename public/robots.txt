@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dkp-structures.dkpstructures.workers.dev/sitemap.xml
