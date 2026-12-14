@@ -387,31 +387,31 @@ window.smartsupp || (function(d) {
 
 <section id="supporter-community" class="section">
 <h2>Our Supporter Community</h2>
-<p class="muted">Follow our growing community. Figures show registered accounts and contributions verified by our team.</p>
+<p class="muted">See who has joined and view verified contributions.</p>
 <div class="support-community-card">
   <div class="support-community-heading">
-    <div><span class="support-community-kicker">DKP STRUCTURES · COMMUNITY UPDATE</span><h3>Building together, one step at a time.</h3><p>Every supporter helps our community grow.</p></div>
+    <div><span class="support-community-kicker">DKP STRUCTURES · COMMUNITY UPDATE</span><h3>Building together.</h3><p>Thank you for being part of our journey.</p></div>
     <span class="support-community-mark" aria-hidden="true">◆</span>
   </div>
-  <div class="support-community-expectation"><span>Silver Plan contribution expected</span><strong>USD $2,000</strong><small>Pending confirmation — not included in the verified amount raised.</small></div>
+  <div class="support-community-expectation"><span>Expected Silver Plan contribution</span><strong>USD $2,000</strong><small>Pending confirmation. Not included in verified funds.</small></div>
   <div class="support-community-metrics" aria-live="polite">
-    <div><strong id="publicSupporters">—</strong><span>Registered supporters</span></div>
+    <div><strong id="publicSupporters">—</strong><span>Registered members</span></div>
     <div><strong id="publicContributionCount">—</strong><span>Verified contributions</span></div>
-    <div><strong id="publicContributionTotal">—</strong><span>Verified amount recorded</span></div>
+    <div><strong id="publicContributionTotal">—</strong><span>Verified contributions total</span></div>
   </div>
   <p class="support-community-note" id="publicSupportMessage">Loading the latest verified community figures…</p>
   <div class="top-supporter-area" id="topSupporterArea" hidden aria-live="polite">
     <div class="top-supporter-photo" id="topSupporterPhoto"></div>
-    <div class="top-supporter-copy"><span class="top-supporter-kicker">COMMUNITY RECOGNITION</span><h4>Top Supporter</h4><strong id="topSupporterName">Supporter</strong><span id="topSupporterAmount"></span><small>Based on verified contributions. Profile display requires the supporter’s consent.</small></div>
+    <div class="top-supporter-copy"><span class="top-supporter-kicker">COMMUNITY RECOGNITION</span><h4>Top Supporter</h4><strong id="topSupporterName">Supporter</strong><span id="topSupporterAmount"></span><small>Based on verified contributions. Shown with the supporter’s consent.</small></div>
   </div>
   <div class="monthly-supporter-area" id="monthlySupporterArea" hidden aria-live="polite">
     <div class="monthly-supporter-photo" id="monthlySupporterPhoto"></div>
-    <div class="monthly-supporter-copy"><span class="monthly-supporter-kicker">DKP STRUCTURES · MONTHLY APPRECIATION</span><h4>Best Supporter of the Month</h4><strong id="monthlySupporterName"></strong><p id="monthlySupporterMessage">Thank you for standing with DKP STRUCTURES. Your support and confidence mean a great deal to our growing community.</p><small id="monthlySupporterPeriod"></small></div>
+    <div class="monthly-supporter-copy"><span class="monthly-supporter-kicker">MONTHLY APPRECIATION</span><h4>Best Supporter of the Month</h4><strong id="monthlySupporterName"></strong><p id="monthlySupporterMessage">Thank you for supporting DKP STRUCTURES. We truly appreciate your trust and generosity.</p><small id="monthlySupporterPeriod">Selected from this month’s verified contributions.</small></div>
   </div>
-  <div class="supporter-photo-area"><h4>People in our community</h4><p>Supporters who choose to share their profile photo are shown here.</p><div class="supporter-photo-grid" id="publicSupporterGallery" aria-live="polite"><span class="supporter-gallery-empty">Community members will appear here when they opt in.</span></div></div>
+  <div class="supporter-photo-area"><h4>Our community</h4><p>We show profiles only when supporters choose to share them.</p><div class="supporter-photo-grid" id="publicSupporterGallery" aria-live="polite"><span class="supporter-gallery-empty">Community members will appear here when they opt in.</span></div></div>
   <div class="support-community-actions"><a class="btn" href="#account" onclick="document.getElementById('registerTab').click()">Join the community</a><a href="#recognition">Supporter recognition</a></div>
 </div>
-<p class="muted" style="font-size:13px">Figures come from our records. Registered supporters may not have contributed. Only verified contributions are counted. This website does not accept payments.</p>
+<p class="muted" style="font-size:13px">Registered members may not have contributed. Totals include verified contributions only. Payments are not accepted on this website.</p>
 </section>
 
 <section id="account" class="section">
@@ -773,11 +773,15 @@ async function loadPublicSupportFigures() {
     const monthly=data.monthlyTopSupporter;
     if(monthArea&&monthPhoto&&monthName&&monthMessage&&monthPeriod){
       monthPhoto.replaceChildren();
-      if(monthly&&monthly.avatar){
-        const img=document.createElement("img");img.src=monthly.avatar;img.alt="Monthly top supporter profile photo";img.loading="lazy";monthPhoto.appendChild(img);
-        monthName.textContent=(monthly.name||"Supporter").trim();
-        monthMessage.textContent="Thank you for standing with DKP STRUCTURES this month. Your generosity and confidence mean a great deal to our growing community. We sincerely appreciate you.";
-        monthPeriod.textContent="Recognised for verified contributions this month.";
+      if(monthly&&monthly.name){
+        if(monthly.avatar){
+          const img=document.createElement("img");img.src=monthly.avatar;img.alt="Monthly best supporter profile photo";img.loading="lazy";monthPhoto.appendChild(img);
+        }else{
+          const initial=document.createElement("span");initial.className="monthly-supporter-placeholder";initial.textContent=monthly.name.trim().charAt(0).toUpperCase();monthPhoto.appendChild(initial);
+        }
+        monthName.textContent=monthly.name.trim();
+        monthMessage.textContent="Thank you for supporting DKP STRUCTURES. We truly appreciate your trust and generosity.";
+        monthPeriod.textContent="Selected from this month’s verified contributions.";
         monthArea.hidden=false;
       }else{monthArea.hidden=true;}
     }
