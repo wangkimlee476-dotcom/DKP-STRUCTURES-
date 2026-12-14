@@ -57,7 +57,7 @@ app.patch("/api/profile/settings",auth,route(async(req,res)=>{
  const avatarData=req.body.avatarData;
  if(name.length<2||name.length>100||country.length<2||country.length>80)return res.status(400).json({error:"Enter a valid name and country."});
  if(!/^[a-z]{2}(-[A-Z]{2})?$/.test(language)||!["light","dark","system"].includes(theme))return res.status(400).json({error:"Invalid language or appearance setting."});
- if(avatarData!==undefined&&avatarData!==null&&(!/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarData)||avatarData.length>400000))return res.status(400).json({error:"Profile photo must be a JPEG image smaller than 300 KB."});
+ if(avatarData!==undefined&&avatarData!==null&&(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarData)||avatarData.length>400000))return res.status(400).json({error:"Profile photo must be a JPEG image smaller than 300 KB."});
  await pool.query("UPDATE users SET full_name=$1,country=$2,language=$3,theme=$4,public_profile=$5,avatar_data=COALESCE($6,avatar_data) WHERE id=$7",[name,country,language,theme,publicProfile,avatarData||null,req.session.userId]);
  const u=(await pool.query("SELECT * FROM users WHERE id=$1",[req.session.userId])).rows[0];
  res.json({user:publicUser(u)});
