@@ -177,6 +177,37 @@ button{letter-spacing:.005em}
 
 </style>
 <style id="dkp-language-style">.dkp-language-select{max-width:190px;min-width:132px;padding:8px 10px;border:1px solid #c5a46d;border-radius:9px;background:#fff;color:#14263d;font:600 13px system-ui;z-index:10001}.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}body{top:0!important}#google_translate_element{display:none!important}@media(max-width:700px){.dkp-language-select{max-width:150px;min-width:120px;margin:6px 0}}</style><!-- DKP public pages load the shared Smartsupp visitor tracker. -->
+<script>
+// Smartsupp's official embed: load the widget as the page initializes,
+// then queue chat:open from the site's own support buttons.
+window._smartsupp = window._smartsupp || {};
+window._smartsupp.key = "784368b32262fad3ade23c88b4e9972d8c1c85e9";
+(function(d) {
+ if (d.querySelector("script[data-dkp-smartsupp]")) return;
+ var s, c, o = window.smartsupp = window.smartsupp || function() { o._.push(arguments); };
+ o._ = o._ || [];
+ s = d.getElementsByTagName("script")[0];
+ c = d.createElement("script");
+ c.type = "text/javascript";
+ c.charset = "utf-8";
+ c.async = true;
+ c.dataset.dkpSmartsupp = "true";
+ c.src = "https://www.smartsuppchat.com/loader.js?";
+ window.__dkpSmartsuppReady = new Promise(function(resolve, reject) {
+  window.__dkpSmartsuppResolve = resolve;
+  window.__dkpSmartsuppReject = reject;
+ });
+ c.onload = function() { window.__dkpSmartsuppResolve && window.__dkpSmartsuppResolve(); };
+ c.onerror = function() {
+  const error = new Error("The Smartsupp loader could not be downloaded. Check the connection, content blockers and allowed domains.");
+  window.__dkpSmartsuppReject && window.__dkpSmartsuppReject(error);
+  const status = ["supportMessage","authMessage","supportStatus","paymentSubmitStatus"].map(id => document.getElementById(id)).find(Boolean);
+  if (status) { status.textContent = error.message; status.className = "message error"; }
+ };
+ if (s && s.parentNode) s.parentNode.insertBefore(c, s);
+ else d.head.appendChild(c);
+})(document);
+</script>
 </head>
 <body>
 <header class="top">
@@ -535,35 +566,7 @@ function message(id, text, ok = false) {
   $(id).className = ok ? "success" : "error";
 }
 
-// Smartsupp's official embed: load the widget as the page initializes,
-// then queue chat:open from the site's own support buttons.
-window._smartsupp = window._smartsupp || {};
-window._smartsupp.key = "784368b32262fad3ade23c88b4e9972d8c1c85e9";
-(function(d) {
- if (d.querySelector("script[data-dkp-smartsupp]")) return;
- var s, c, o = window.smartsupp = window.smartsupp || function() { o._.push(arguments); };
- o._ = o._ || [];
- s = d.getElementsByTagName("script")[0];
- c = d.createElement("script");
- c.type = "text/javascript";
- c.charset = "utf-8";
- c.async = true;
- c.dataset.dkpSmartsupp = "true";
- c.src = "https://www.smartsuppchat.com/loader.js?";
- window.__dkpSmartsuppReady = new Promise(function(resolve, reject) {
-  window.__dkpSmartsuppResolve = resolve;
-  window.__dkpSmartsuppReject = reject;
- });
- c.onload = function() { window.__dkpSmartsuppResolve && window.__dkpSmartsuppResolve(); };
- c.onerror = function() {
-  const error = new Error("The Smartsupp loader could not be downloaded. Check the connection, content blockers and allowed domains.");
-  window.__dkpSmartsuppReject && window.__dkpSmartsuppReject(error);
-  const status = ["supportMessage","authMessage","supportStatus","paymentSubmitStatus"].map(id => document.getElementById(id)).find(Boolean);
-  if (status) { status.textContent = error.message; status.className = "message error"; }
- };
- if (s && s.parentNode) s.parentNode.insertBefore(c, s);
- else d.head.appendChild(c);
-})(document);
+
 function showDkpSupportFallback() {
  const panel = $("dkpSupportFallback");
  if (panel) panel.classList.add("open");
