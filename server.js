@@ -26,6 +26,18 @@ app.use(session({store:new PgSession({pool,tableName:"user_sessions",createTable
 app.use("/api",(req,res,next)=>{if(!["POST","PUT","PATCH","DELETE"].includes(req.method))return next();if(String(req.get("sec-fetch-site")||"").toLowerCase()==="cross-site")return res.status(403).json({error:"Cross-site requests are not allowed."});const o=req.get("origin");if(o){try{if(new URL(o).host!==req.get("host"))return res.status(403).json({error:"Request origin is not allowed."});}catch{return res.status(403).json({error:"Invalid request origin."});}}next();});
 app.use("/api/",rateLimit({windowMs:900000,limit:100,standardHeaders:"draft-7",legacyHeaders:false}));if(!cloudflareWorker)app.use(express.static(path.join(__dirname,"public")));
 app.get("/api/config",(req,res)=>res.json({smartsuppKey:runtimeEnv.SMARTSUPP_KEY||"",supportEmail:runtimeEnv.SUPPORT_EMAIL||"dkpstructures@gmail.com",termsVersion}));
+app.get("/api/public-support",route(async(req,res)=>{
+ const [users,contributions]=await Promise.all([
+  pool.query("SELECT COUNT(*)::int AS total FROM users WHERE role='supporter'"),
+  pool.query("SELECT COUNT(*)::int AS count,COALESCE(SUM(amount),0)::numeric AS total FROM contributions WHERE status='verified'")
+ ]);
+ res.set("Cache-Control","public, max-age=60, s-maxage=60");
+ res.json({
+  registeredSupporters:Number(users.rows[0]?.total||0),
+  verifiedContributions:Number(contributions.rows[0]?.count||0),
+  verifiedTotal:Number(contributions.rows[0]?.total||0)
+ });
+}));
 app.get("/api/health",route(async(req,res)=>{await pool.query("SELECT 1");res.json({ok:true,service:"DKP Structures API",database:"PostgreSQL"});}));
 app.post("/api/register",rateLimit({windowMs:3600000,limit:8}),route(async(req,res)=>{
  const name=clean(req.body.name),email=clean(req.body.email).toLowerCase(),country=clean(req.body.country),password=String(req.body.password||"");
