@@ -205,6 +205,46 @@ app.get("/api/admin/visitors", requireAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+app.get("/api/admin/visitor-stats", requireAdmin, async (req, res, next) => {
+  try {
+    const allowedDays = [7, 30, 90];
+    const days = allowedDays.includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+    const [totals, daily, pages, sources, devices] = await Promise.all([
+      pool.query(
+        "SELECT COUNT(DISTINCT visitor_id)::int AS unique_visitors, COUNT(*)::int AS page_views FROM visitor_events WHERE created_at >= NOW() - ($1::int * INTERVAL '1 day')",
+        [days]
+      ),
+      pool.query(
+        "SELECT TO_CHAR(DATE_TRUNC('day', created_at), 'YYYY-MM-DD') AS day, COUNT(*)::int AS page_views, COUNT(DISTINCT visitor_id)::int AS visitors FROM visitor_events WHERE created_at >= NOW() - ($1::int * INTERVAL '1 day') GROUP BY 1 ORDER BY 1",
+        [days]
+      ),
+      pool.query(
+        "SELECT page_url, COUNT(*)::int AS page_views, COUNT(DISTINCT visitor_id)::int AS visitors FROM visitor_events WHERE created_at >= NOW() - ($1::int * INTERVAL '1 day') GROUP BY page_url ORDER BY page_views DESC LIMIT 10",
+        [days]
+      ),
+      pool.query(
+        "SELECT CASE WHEN referrer = '' THEN 'Direct / unknown' ELSE COALESCE(NULLIF(SPLIT_PART(SPLIT_PART(referrer, '://', 2), '/', 1), ''), 'Other') END AS source, COUNT(*)::int AS visits FROM visitor_events WHERE created_at >= NOW() - ($1::int * INTERVAL '1 day') GROUP BY 1 ORDER BY visits DESC LIMIT 10",
+        [days]
+      ),
+      pool.query(
+        "SELECT device_type AS device, COUNT(*)::int AS visits FROM visitor_events e JOIN visitor_sessions s USING(visitor_id) WHERE e.created_at >= NOW() - ($1::int * INTERVAL '1 day') GROUP BY device_type ORDER BY visits DESC",
+        [days]
+      )
+    ]);
+    const online = await pool.query("SELECT COUNT(*)::int AS n FROM visitor_sessions WHERE last_seen > NOW() - INTERVAL '2 minutes'");
+    res.json({
+      days,
+      uniqueVisitors: totals.rows[0].unique_visitors,
+      pageViews: totals.rows[0].page_views,
+      currentlyActive: online.rows[0].n,
+      daily: daily.rows,
+      topPages: pages.rows,
+      sources: sources.rows,
+      devices: devices.rows
+    });
+  } catch (err) { next(err); }
+});
+
 app.get("/api/admin/visitors/:visitorId/events", requireAdmin, async (req, res, next) => {
   try {
     const id = clean(req.params.visitorId);
