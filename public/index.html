@@ -198,7 +198,7 @@ button{letter-spacing:.005em}
 .support-community-metrics strong{display:block;color:#f0d58e;font-size:clamp(21px,3vw,30px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .support-community-metrics span{display:block;color:#edf2ee;font-size:13px;margin-top:5px}
 .support-community-note{color:#dfe9e2;font-size:13px;margin:12px 0}
-.support-community-expectation{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#ffffff14;border:1px solid #e2c38d66;border-radius:15px;padding:15px 18px;margin:18px 0 4px}.support-community-expectation span{font-weight:700;color:#fff}.support-community-expectation strong{font-size:25px;color:#f0d58e}.support-community-expectation small{width:100%;color:#e0e9e3}.supporter-photo-area{margin-top:24px;border-top:1px solid #ffffff2b;padding-top:18px}.supporter-photo-area h4{margin:0;color:#fff;font-size:18px}.supporter-photo-area p{margin:5px 0 14px;color:#dfe9e2;font-size:13px}.supporter-photo-grid{display:flex;gap:12px;flex-wrap:wrap}.supporter-photo{width:68px;text-align:center;color:#fff;font-size:11px;overflow-wrap:anywhere}.supporter-photo img,.supporter-photo .supporter-initial{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #e2c38d;display:grid;place-items:center;margin:0 auto 6px;background:#f0d58e;color:#173326;font-size:20px;font-weight:800}.supporter-gallery-empty{color:#dfe9e2;font-size:13px}.support-community-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}
+.support-community-expectation{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#ffffff14;border:1px solid #e2c38d66;border-radius:15px;padding:15px 18px;margin:18px 0 4px}.support-community-expectation span{font-weight:700;color:#fff}.support-community-expectation strong{font-size:25px;color:#f0d58e}.support-community-expectation small{width:100%;color:#e0e9e3}.supporter-photo-area{margin-top:24px;border-top:1px solid #ffffff2b;padding-top:18px}.supporter-photo-area h4{margin:0;color:#fff;font-size:18px}.supporter-photo-area p{margin:5px 0 14px;color:#dfe9e2;font-size:13px}.supporter-photo-grid{display:flex;gap:12px;flex-wrap:wrap}.supporter-photo{width:68px;text-align:center;color:#fff;font-size:11px;overflow-wrap:anywhere}.supporter-photo img,.supporter-photo .supporter-initial{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #e2c38d;display:grid;place-items:center;margin:0 auto 6px;background:#f0d58e;color:#173326;font-size:20px;font-weight:800}.supporter-gallery-empty{color:#dfe9e2;font-size:13px}.top-supporter-area{display:flex;align-items:center;gap:18px;margin:22px 0 8px;padding:18px;border:1px solid #e2c38d88;border-radius:18px;background:linear-gradient(110deg,#ffffff1c,#ffffff08)}.top-supporter-photo img,.top-supporter-photo .top-supporter-placeholder{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;object-fit:cover;border:4px solid #e2c38d;background:#f0d58e;color:#173326;font-size:34px;font-weight:900}.top-supporter-copy{display:grid;gap:4px}.top-supporter-kicker{font-size:10px;letter-spacing:.16em;color:#e2c38d;font-weight:900}.top-supporter-copy h4{margin:0;color:#fff;font-size:20px}.top-supporter-copy strong{font-size:17px;color:#fff}.top-supporter-copy span:not(.top-supporter-kicker){color:#f0d58e;font-weight:800}.top-supporter-copy small{color:#dfe9e2;font-size:11px;max-width:420px}@media(max-width:420px){.top-supporter-area{align-items:flex-start;padding:14px;gap:12px}.top-supporter-photo img,.top-supporter-photo .top-supporter-placeholder{width:78px;height:78px;font-size:26px}}.support-community-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}
 .support-community-actions .btn{display:inline-block;text-decoration:none}
 .support-community-actions>a:last-child{color:#f0d58e;font-weight:700}
 @media(max-width:650px){.support-community-metrics{grid-template-columns:1fr}.support-community-heading{gap:8px}.support-community-mark{font-size:26px}}
@@ -365,6 +365,10 @@ window.smartsupp || (function(d) {
     <div><strong id="publicContributionTotal">—</strong><span>Verified amount recorded</span></div>
   </div>
   <p class="support-community-note" id="publicSupportMessage">Loading the latest verified community figures…</p>
+  <div class="top-supporter-area" id="topSupporterArea" hidden aria-live="polite">
+    <div class="top-supporter-photo" id="topSupporterPhoto"></div>
+    <div class="top-supporter-copy"><span class="top-supporter-kicker">COMMUNITY RECOGNITION</span><h4>Top Supporter</h4><strong id="topSupporterName">Supporter</strong><span id="topSupporterAmount"></span><small>Based on verified contributions. Profile display requires the supporter’s consent.</small></div>
+  </div>
   <div class="supporter-photo-area"><h4>People in our community</h4><p>Supporters who choose to share their profile photo are shown here.</p><div class="supporter-photo-grid" id="publicSupporterGallery" aria-live="polite"><span class="supporter-gallery-empty">Community members will appear here when they opt in.</span></div></div>
   <div class="support-community-actions"><a class="btn" href="#account" onclick="document.getElementById('registerTab').click()">Join the community</a><a href="#recognition">Supporter recognition</a></div>
 </div>
@@ -715,6 +719,17 @@ async function loadPublicSupportFigures() {
     supporters.textContent = Number(data.registeredSupporters || 0).toLocaleString();
     count.textContent = Number(data.verifiedContributions || 0).toLocaleString();
     total.textContent = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(data.verifiedTotal || 0));
+    const topArea=$("topSupporterArea"),topPhoto=$("topSupporterPhoto"),topName=$("topSupporterName"),topAmount=$("topSupporterAmount");
+    const leader=data.topSupporter;
+    if(topArea&&topPhoto&&topName&&topAmount){
+      topPhoto.replaceChildren();
+      if(leader&&leader.avatar){
+        const img=document.createElement("img");img.src=leader.avatar;img.alt="Top supporter profile photo";img.loading="lazy";topPhoto.appendChild(img);
+        topName.textContent=(leader.name||"Supporter").trim();
+        topAmount.textContent=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(leader.verifiedTotal||0))+" verified";
+        topArea.hidden=false;
+      }else{topArea.hidden=true;}
+    }
     const gallery=$("publicSupporterGallery");
     if(gallery){
       gallery.replaceChildren();
@@ -741,6 +756,8 @@ async function loadPublicSupportFigures() {
   }
 }
 loadPublicSupportFigures();
+setInterval(()=>{if(document.visibilityState==="visible")loadPublicSupportFigures();},60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadPublicSupportFigures();});
 
 function openPaymentOptionsRequest() {
   location.hash = "support";
