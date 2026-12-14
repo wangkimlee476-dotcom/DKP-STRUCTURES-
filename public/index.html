@@ -198,7 +198,7 @@ button{letter-spacing:.005em}
 .support-community-metrics strong{display:block;color:#f0d58e;font-size:clamp(21px,3vw,30px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .support-community-metrics span{display:block;color:#edf2ee;font-size:13px;margin-top:5px}
 .support-community-note{color:#dfe9e2;font-size:13px;margin:12px 0}
-.support-community-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}
+.support-community-expectation{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#ffffff14;border:1px solid #e2c38d66;border-radius:15px;padding:15px 18px;margin:18px 0 4px}.support-community-expectation span{font-weight:700;color:#fff}.support-community-expectation strong{font-size:25px;color:#f0d58e}.support-community-expectation small{width:100%;color:#e0e9e3}.supporter-photo-area{margin-top:24px;border-top:1px solid #ffffff2b;padding-top:18px}.supporter-photo-area h4{margin:0;color:#fff;font-size:18px}.supporter-photo-area p{margin:5px 0 14px;color:#dfe9e2;font-size:13px}.supporter-photo-grid{display:flex;gap:12px;flex-wrap:wrap}.supporter-photo{width:68px;text-align:center;color:#fff;font-size:11px;overflow-wrap:anywhere}.supporter-photo img,.supporter-photo .supporter-initial{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #e2c38d;display:grid;place-items:center;margin:0 auto 6px;background:#f0d58e;color:#173326;font-size:20px;font-weight:800}.supporter-gallery-empty{color:#dfe9e2;font-size:13px}.support-community-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}
 .support-community-actions .btn{display:inline-block;text-decoration:none}
 .support-community-actions>a:last-child{color:#f0d58e;font-weight:700}
 @media(max-width:650px){.support-community-metrics{grid-template-columns:1fr}.support-community-heading{gap:8px}.support-community-mark{font-size:26px}}
@@ -358,12 +358,14 @@ window.smartsupp || (function(d) {
     <div><span class="support-community-kicker">DKP STRUCTURES · COMMUNITY UPDATE</span><h3>Building together, one step at a time.</h3><p>Every registered supporter helps grow the community around our construction and development vision.</p></div>
     <span class="support-community-mark" aria-hidden="true">◆</span>
   </div>
+  <div class="support-community-expectation"><span>Silver Plan contribution expected</span><strong>USD $2,000</strong><small>Pending confirmation — not included in the verified amount raised.</small></div>
   <div class="support-community-metrics" aria-live="polite">
     <div><strong id="publicSupporters">—</strong><span>Registered supporters</span></div>
     <div><strong id="publicContributionCount">—</strong><span>Verified contributions</span></div>
     <div><strong id="publicContributionTotal">—</strong><span>Verified amount recorded</span></div>
   </div>
   <p class="support-community-note" id="publicSupportMessage">Loading the latest verified community figures…</p>
+  <div class="supporter-photo-area"><h4>People in our community</h4><p>Supporters who choose to share their profile photo are shown here.</p><div class="supporter-photo-grid" id="publicSupporterGallery" aria-live="polite"><span class="supporter-gallery-empty">Community members will appear here when they opt in.</span></div></div>
   <div class="support-community-actions"><a class="btn" href="#account" onclick="document.getElementById('registerTab').click()">Join the community</a><a href="#recognition">Supporter recognition</a></div>
 </div>
 <p class="muted" style="font-size:13px">Figures update from the platform records. Registered accounts are not necessarily contributors. Only contributions independently verified by the administration team are included in the verified contribution figures. No donations or payments are processed on this website.</p>
@@ -713,6 +715,17 @@ async function loadPublicSupportFigures() {
     supporters.textContent = Number(data.registeredSupporters || 0).toLocaleString();
     count.textContent = Number(data.verifiedContributions || 0).toLocaleString();
     total.textContent = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(data.verifiedTotal || 0));
+    const gallery=$("publicSupporterGallery");
+    if(gallery){
+      gallery.replaceChildren();
+      (Array.isArray(data.supporters)?data.supporters:[]).forEach(person=>{
+        const card=document.createElement("div");card.className="supporter-photo";
+        if(person.avatar){const img=document.createElement("img");img.src=person.avatar;img.alt="Supporter profile photo";card.appendChild(img);}
+        else{const initial=document.createElement("span");initial.className="supporter-initial";initial.textContent=(person.name||"S").trim().charAt(0).toUpperCase();card.appendChild(initial);}
+        const label=document.createElement("span");label.textContent=(person.name||"Supporter").trim().split(/\\s+/)[0];card.appendChild(label);gallery.appendChild(card);
+      });
+      if(!gallery.children.length){const empty=document.createElement("span");empty.className="supporter-gallery-empty";empty.textContent="No supporters have chosen to display their profiles yet.";gallery.appendChild(empty);}
+    }
     if (Number(data.verifiedContributions || 0) > 0) {
       note.textContent = "The figures above reflect contribution records confirmed by the DKP STRUCTURES administration team.";
     } else if (Number(data.registeredSupporters || 0) > 0) {
