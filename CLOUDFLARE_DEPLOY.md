@@ -23,7 +23,7 @@ The Worker requires these runtime values:
 - `SESSION_SECRET`: a newly generated random secret of at least 32 characters, added as a Worker secret. Never commit it or paste it into chat.
 - `SUPPORT_EMAIL`: currently set to `dkpstructures@gmail.com`.
 - `SMARTSUPP_KEY`: the public website widget key, currently present in `wrangler.jsonc`. Confirm it is the correct key for the production Smartsupp account and allowed domain.
-- `SMARTSUPP_WEBHOOK_SECRET`: optional signing secret configured in Smartsupp Webhooks for `visitor.connected` and `visitor.disconnected`. Store it as a Worker secret; never put it in `wrangler.jsonc` or browser code.
+- `SMARTSUPP_WEBHOOK_SECRET`: signing secret configured in Smartsupp Webhooks for `visitor.connected` and `visitor.disconnected`. Store it directly as a production Cloudflare Worker secret; never put it in `wrangler.jsonc`, browser code, or GitHub Actions variables. The production deployment workflow checks that this secret name exists in Cloudflare with `wrangler secret list` without reading or exposing its value.
 - If transactional email is implemented, configure `RESEND_API_KEY` and `EMAIL_FROM` as Worker secrets/variables according to the email provider's requirements.
 
 Do not add a raw `DATABASE_URL` to the Worker. The Worker reads the connection string through Hyperdrive.
