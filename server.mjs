@@ -321,6 +321,23 @@ app.get("/api/admin/referrals",admin,route(async(req,res)=>{
  const totals=await pool.query("SELECT COUNT(*)::int AS successful_referrals,COALESCE(SUM(points_awarded),0)::int AS points_awarded FROM referrals");
  res.json({referrals:rows.rows,summary:totals.rows[0]});
 }));
+app.get("/api/admin/visitor-analytics",admin,route(async(req,res)=>{
+ const allowed=[7,30,90],days=allowed.includes(Number(req.query.days))?Number(req.query.days):30;
+ const [totals,daily,pages,latest]=await Promise.all([
+  pool.query("SELECT COUNT(DISTINCT visitor_id)::int AS unique_visitors,COUNT(*) FILTER(WHERE event_type='visitor.connected')::int AS arrivals,COUNT(*) FILTER(WHERE event_type='visitor.disconnected')::int AS departures FROM visitor_events WHERE received_at>=NOW()-($1::int*INTERVAL '1 day')",[days]),
+  pool.query("SELECT TO_CHAR(DATE_TRUNC('day',COALESCE(event_at,received_at)),'YYYY-MM-DD') AS day,COUNT(*) FILTER(WHERE event_type='visitor.connected')::int AS arrivals,COUNT(*) FILTER(WHERE event_type='visitor.disconnected')::int AS departures FROM visitor_events WHERE received_at>=NOW()-($1::int*INTERVAL '1 day') GROUP BY 1 ORDER BY 1",[days]),
+  pool.query("SELECT COALESCE(NULLIF(page_path,''),'Not supplied') AS page,COUNT(*)::int AS arrivals FROM visitor_events WHERE event_type='visitor.connected' AND received_at>=NOW()-($1::int*INTERVAL '1 day') GROUP BY 1 ORDER BY arrivals DESC LIMIT 10",[days]),
+  pool.query("SELECT DISTINCT ON(visitor_id) visitor_id,event_type,page_path,event_at,received_at FROM visitor_events ORDER BY visitor_id,received_at DESC")
+ ]);
+ const active=latest.rows.filter(v=>v.event_type==='visitor.connected');
+ res.json({days,uniqueVisitors:totals.rows[0].unique_visitors,arrivals:totals.rows[0].arrivals,departures:totals.rows[0].departures,currentlyOnline:active.length,daily:daily.rows,entryPages:pages.rows});
+}));
+app.get("/api/admin/visitors/:visitorId/events",admin,route(async(req,res)=>{
+ const id=String(req.params.visitorId||"");
+ if(!/^[A-Za-z0-9._:-]{1,80}$/.test(id))return res.status(400).json({error:"Invalid visitor ID."});
+ const result=await pool.query("SELECT event_type,page_path,event_at,received_at FROM visitor_events WHERE visitor_id=$1 ORDER BY received_at DESC LIMIT 100",[id]);
+ res.json({events:result.rows});
+}));
 app.get("/api/admin/visitors",admin,route(async(req,res)=>{const result=await pool.query("SELECT DISTINCT ON (visitor_id) visitor_id,event_type,page_path,event_at,received_at FROM visitor_events ORDER BY visitor_id,received_at DESC LIMIT 500");const visitors=result.rows.map(v=>({visitorId:v.visitor_id,status:v.event_type==="visitor.connected"?"online":"offline",page:v.page_path||"Not supplied",lastSeen:v.event_at||v.received_at}));res.json({online:visitors.filter(v=>v.status==="online").length,recent:visitors.sort((a,b)=>new Date(b.lastSeen)-new Date(a.lastSeen)).slice(0,100)});}));
 app.get("/api/admin/support-requests",admin,route(async(req,res)=>res.json({requests:(await pool.query("SELECT * FROM support_requests ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END,id DESC LIMIT 500")).rows})));
 app.patch("/api/admin/support-requests/:id",admin,route(async(req,res)=>{const id=Number(req.params.id),s=clean(req.body.status),note=clean(req.body.adminNote).slice(0,2000);if(!Number.isSafeInteger(id)||id<1||!["open","in_progress","closed"].includes(s))return res.status(400).json({error:"Invalid support request or status."});const c=await pool.connect();try{await c.query("BEGIN");const u=await c.query("UPDATE support_requests SET status=$1,admin_note=$2 WHERE id=$3 RETURNING id",[s,note,id]);if(!u.rowCount){await c.query("ROLLBACK");return res.status(404).json({error:"Support request not found."});}await c.query("INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5)",[req.session.userId,"update_support_request","support_request",id,s]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}res.json({ok:true});}));
