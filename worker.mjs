@@ -16,7 +16,23 @@ async function initializeDatabase(init) {
 
 async function serveAsset(request, env) {
   const asset = await env.ASSETS.fetch(request);
-  if (asset.status !== 404) return asset;
+  if (asset.status !== 404) {
+    const pathname = new URL(request.url).pathname;
+    const excluded = pathname.startsWith("/admin") || pathname === "/visitor-analytics.html";
+    if (request.method === "GET" && !excluded && (asset.headers.get("content-type") || "").includes("text/html")) {
+      const html = await asset.text();
+      if (!html.includes("/site-visitor-tracker.js")) {
+        const tag = '<script src="/site-visitor-tracker.js" defer></script>';
+        const updated = html.includes("</body>") ? html.replace("</body>", tag + "</body>") : html + tag;
+        const headers = new Headers(asset.headers);
+        headers.delete("content-length");
+        headers.delete("content-encoding");
+        headers.delete("etag");
+        return new Response(updated, { status: asset.status, statusText: asset.statusText, headers });
+      }
+    }
+    return asset;
+  }
   const fallbackUrl = new URL("/index.html", request.url);
   return env.ASSETS.fetch(new Request(fallbackUrl, request));
 }
@@ -167,7 +183,19 @@ export default {
         stage = "database_initialization";
         await initializeDatabase(init);
         stage = "express_http_adapter";
-        return await nodeHandler.fetch(request, env, ctx);
+        const geo = request.cf || {};
+        const forwardedHeaders = new Headers(request.headers);
+        const geoFields = [
+          ["x-dkp-geo-country", geo.country],
+          ["x-dkp-geo-city", geo.city],
+          ["x-dkp-geo-region", geo.region]
+        ];
+        for (const [name, value] of geoFields) {
+          if (typeof value === "string" && value.trim()) forwardedHeaders.set(name, value.trim());
+          else forwardedHeaders.delete(name);
+        }
+        const apiRequest = new Request(request, { headers: forwardedHeaders });
+        return await nodeHandler.fetch(apiRequest, env, ctx);
       });
     } catch (error) {
       const failureStage = error?.dkpStartupStage || stage;

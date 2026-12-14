@@ -7,23 +7,47 @@
 <main>
 <section id="loginCard" class="card"><h2>Administrator sign in</h2><p class="muted">Sign in with your existing DKP administrator account.</p><form id="loginForm"><label>Email</label><input name="email" type="email" autocomplete="username" required><label>Password</label><input name="password" type="password" autocomplete="current-password" required><button>Sign in</button></form><p id="loginMessage" class="error" aria-live="polite"></p></section>
 <section id="app" hidden>
-<section class="card"><div class="topline"><div><h2 style="margin:0">Visitor activity</h2><p class="muted">Based on Smartsupp visitor.connected and visitor.disconnected webhooks.</p></div><div><label for="days">Period</label><select id="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select> <button id="refresh" type="button">Refresh</button></div></div>
-<div class="grid" style="margin-top:18px"><div><div class="muted">Unique visitor IDs</div><div class="metric" id="unique">—</div></div><div><div class="muted">Currently online</div><div class="metric" id="online">—</div></div><div><div class="muted">Arrivals recorded</div><div class="metric" id="arrivals">—</div></div><div><div class="muted">Departures recorded</div><div class="metric" id="departures">—</div></div></div></section>
+<section class="card"><div class="topline"><div><h2 style="margin:0">Visitor activity</h2><p class="muted">Tracks anonymous browser-tab sessions, every page opened, approximate location when available, and last-seen status.</p></div><div><label for="days">Period</label><select id="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select> <button id="refresh" type="button">Refresh</button></div></div>
+<div class="grid" style="margin-top:18px"><div><div class="muted">Unique visitor sessions</div><div class="metric" id="unique">—</div></div><div><div class="muted">Currently online</div><div class="metric" id="online">—</div></div><div><div class="muted">Page views recorded</div><div class="metric" id="arrivals">—</div></div><div><div class="muted">Offline sessions</div><div class="metric" id="departures">—</div></div></div></section>
 <div class="grid">
-<section class="card"><h3>Entry pages</h3><div class="table-wrap"><table><thead><tr><th>Page</th><th>Visitor arrivals</th></tr></thead><tbody id="pages"></tbody></table></div></section>
-<section class="card"><h3>Daily activity</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Arrivals</th><th>Departures</th></tr></thead><tbody id="daily"></tbody></table></div></section>
+<section class="card"><h3>Entry pages</h3><div class="table-wrap"><table><thead><tr><th>Page</th><th>Page views</th></tr></thead><tbody id="pages"></tbody></table></div></section>
+<section class="card"><h3>Daily activity</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Visitors</th><th>Page views</th></tr></thead><tbody id="daily"></tbody></table></div></section>
 </div>
-<section class="card"><h3>Recent visitors</h3><p class="muted">The online status reflects the latest webhook event received for each visitor.</p><div class="table-wrap"><table><thead><tr><th>Visitor ID</th><th>Status</th><th>Page</th><th>Last event</th><th>History</th></tr></thead><tbody id="recent"></tbody></table></div></section>
+<section class="card"><h3>Recent visitors</h3><p class="muted">Online means a heartbeat was received within the last 90 seconds; otherwise the session is shown as offline.</p><div class="table-wrap"><table><thead><tr><th>Visitor ID</th><th>Approx. location</th><th>Status</th><th>Current page</th><th>Pages opened</th><th>Last seen</th><th>History</th></tr></thead><tbody id="recent"></tbody></table></div></section>
 <section class="card"><h3>Visitor event history</h3><p id="selected" class="muted">Choose “View history” beside a visitor.</p><ol id="events"></ol></section>
-<p class="muted">This integration records pseudonymous Smartsupp visitor IDs and page paths only. It does not currently collect visitor countries, device details, referrer sources, or every page view. Those details are not present in the webhook data currently enabled.</p>
+<p class="muted">Visitor IDs are temporary and stored only for the current browser tab. The dashboard records page paths and timestamps, plus approximate city/region/country when Cloudflare supplies them. Raw IP addresses, full page query strings and chat contents are not stored.</p>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);
 async function api(url,opts={}){const r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Request failed ("+r.status+")");return d;}
 function cell(tr,value){const td=document.createElement("td");td.textContent=value??"—";tr.appendChild(td);return td;}
-function fill(id,rows,note){const body=$(id);body.textContent="";if(!rows.length){const tr=document.createElement("tr");const td=cell(tr,note);td.colSpan=3;body.appendChild(tr);return;}for(const row of rows){const tr=document.createElement("tr");row.forEach(v=>cell(tr,v));body.appendChild(tr);}}
+function fill(id,rows,note){const body=$(id);body.textContent="";if(!rows.length){const tr=document.createElement("tr");const td=cell(tr,note);td.colSpan=id==="recent"?7:3;body.appendChild(tr);return;}for(const row of rows){const tr=document.createElement("tr");row.forEach(v=>cell(tr,v));body.appendChild(tr);}}
 function fmt(v){return v?new Date(v).toLocaleString():"—";}
-async function load(){const days=Number($("days").value);const [stats,visitors]=await Promise.all([api("/api/admin/visitor-analytics?days="+days),api("/api/admin/visitors")]);$("unique").textContent=Number(stats.uniqueVisitors).toLocaleString();$("online").textContent=Number(stats.currentlyOnline).toLocaleString();$("arrivals").textContent=Number(stats.arrivals).toLocaleString();$("departures").textContent=Number(stats.departures).toLocaleString();fill("pages",stats.entryPages.map(x=>[x.page,x.arrivals]),"No entry-page data yet.");fill("daily",stats.daily.map(x=>[x.day,x.arrivals,x.departures]),"No activity in this period.");const body=$("recent");body.textContent="";for(const v of visitors.recent){const tr=document.createElement("tr");cell(tr,v.visitorId);const status=cell(tr,"");if(v.status==="online"){const p=document.createElement("span");p.className="pill";p.textContent="ONLINE";status.appendChild(p);}else status.textContent="OFFLINE";cell(tr,v.page);cell(tr,fmt(v.lastSeen));const action=cell(tr,"");const b=document.createElement("button");b.className="secondary";b.textContent="View history";b.addEventListener("click",()=>history(v.visitorId));action.appendChild(b);body.appendChild(tr);}if(!visitors.recent.length)fill("recent",[],"No visitor events received yet.");}
+async function load(){
+ const days=Number($("days").value);
+ const [stats,visitors]=await Promise.all([api("/api/admin/visitor-analytics?days="+days),api("/api/admin/visitors")]);
+ $("unique").textContent=Number(stats.uniqueVisitors).toLocaleString();
+ $("online").textContent=Number(stats.currentlyOnline).toLocaleString();
+ $("arrivals").textContent=Number(stats.pageViews).toLocaleString();
+ $("departures").textContent=Number(stats.offlineSessions).toLocaleString();
+ fill("pages",stats.entryPages.map(x=>[x.page,x.page_views]),"No page-view data yet.");
+ fill("daily",stats.daily.map(x=>[x.day,x.visitors,x.page_views]),"No activity in this period.");
+ const body=$("recent");body.textContent="";
+ for(const v of visitors.recent){
+  const tr=document.createElement("tr");
+  cell(tr,v.visitorId);
+  cell(tr,v.location||"Unavailable");
+  const status=cell(tr,"");
+  if(v.status==="online"){const p=document.createElement("span");p.className="pill";p.textContent="ONLINE";status.appendChild(p);}else status.textContent="OFFLINE";
+  cell(tr,v.page);
+  cell(tr,String((v.pages||[]).length));
+  cell(tr,fmt(v.lastSeen));
+  const action=cell(tr,"");
+  const b=document.createElement("button");b.className="secondary";b.textContent="View history";b.addEventListener("click",()=>history(v.visitorId));action.appendChild(b);
+  body.appendChild(tr);
+ }
+ if(!visitors.recent.length)fill("recent",[],"No website visits recorded yet.");
+}
 async function history(id){$("selected").textContent="Visitor "+id;$("events").textContent="";const d=await api("/api/admin/visitors/"+encodeURIComponent(id)+"/events");for(const e of d.events){const li=document.createElement("li");li.textContent=(e.event_type||"event")+" · "+fmt(e.event_at||e.received_at)+" · "+(e.page_path||"Page not supplied");$("events").appendChild(li);}}
 async function enter(){ $("loginCard").hidden=true;$("app").hidden=false;try{await load();}catch(e){$("app").hidden=true;$("loginCard").hidden=false;$("loginMessage").textContent=e.message;}}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);try{await api("/api/login",{method:"POST",body:JSON.stringify({email:f.get("email"),password:f.get("password")})});await enter();}catch(x){$("loginMessage").textContent=x.message;}});

@@ -114,6 +114,18 @@ app.post("/api/webhooks/smartsupp",route(async(req,res)=>{
  await pool.query("INSERT INTO visitor_events(webhook_id,visitor_id,event_type,page_path,event_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(webhook_id) DO NOTHING",[webhookId,visitorId,event.event,pagePath,eventAt]);
  return res.status(200).json({ok:true});
 }));
+app.post("/api/site-visitors/event",rateLimit({windowMs:60000,limit:120}),route(async(req,res)=>{
+ const visitorId=String(req.body.visitorId||"").trim(),eventType=String(req.body.eventType||"");
+ const pagePath=safeVisitorPagePath(req.body.pagePath||"/");
+ if(!/^[A-Za-z0-9._:-]{16,80}$/.test(visitorId)||!["page_view","heartbeat"].includes(eventType)||!pagePath)return res.status(400).json({error:"Invalid visitor event."});
+ const countryValue=clean(req.get("x-dkp-geo-country")).toUpperCase();
+ const country=/^[A-Z]{2}$/.test(countryValue)?countryValue:null;
+ const city=clean(req.get("x-dkp-geo-city")).slice(0,100)||null;
+ const region=clean(req.get("x-dkp-geo-region")).slice(0,100)||null;
+ await pool.query("INSERT INTO site_visitors(visitor_id,country,city,region,current_path,first_seen_at,last_seen_at) VALUES($1,$2,$3,$4,$5,NOW(),NOW()) ON CONFLICT(visitor_id) DO UPDATE SET country=COALESCE(EXCLUDED.country,site_visitors.country),city=COALESCE(EXCLUDED.city,site_visitors.city),region=COALESCE(EXCLUDED.region,site_visitors.region),current_path=EXCLUDED.current_path,last_seen_at=NOW()",[visitorId,country,city,region,pagePath]);
+ if(eventType==="page_view")await pool.query("INSERT INTO site_visitor_page_views(visitor_id,page_path,viewed_at) VALUES($1,$2,NOW())",[visitorId,pagePath]);
+ res.status(202).json({ok:true});
+}));
 app.get("/api/health",route(async(req,res)=>{await pool.query("SELECT 1");res.json({ok:true,service:"DKP Structures API",database:"PostgreSQL"});}));
 app.post("/api/register",rateLimit({windowMs:3600000,limit:8}),route(async(req,res)=>{
  const name=clean(req.body.name),email=clean(req.body.email).toLowerCase(),country=clean(req.body.country),password=String(req.body.password||""),referralCode=clean(req.body.referralCode).toUpperCase();
@@ -323,22 +335,48 @@ app.get("/api/admin/referrals",admin,route(async(req,res)=>{
 }));
 app.get("/api/admin/visitor-analytics",admin,route(async(req,res)=>{
  const allowed=[7,30,90],days=allowed.includes(Number(req.query.days))?Number(req.query.days):30;
- const [totals,daily,pages,latest]=await Promise.all([
-  pool.query("SELECT COUNT(DISTINCT visitor_id)::int AS unique_visitors,COUNT(*) FILTER(WHERE event_type='visitor.connected')::int AS arrivals,COUNT(*) FILTER(WHERE event_type='visitor.disconnected')::int AS departures FROM visitor_events WHERE received_at>=NOW()-($1::int*INTERVAL '1 day')",[days]),
-  pool.query("SELECT TO_CHAR(DATE_TRUNC('day',COALESCE(event_at,received_at)),'YYYY-MM-DD') AS day,COUNT(*) FILTER(WHERE event_type='visitor.connected')::int AS arrivals,COUNT(*) FILTER(WHERE event_type='visitor.disconnected')::int AS departures FROM visitor_events WHERE received_at>=NOW()-($1::int*INTERVAL '1 day') GROUP BY 1 ORDER BY 1",[days]),
-  pool.query("SELECT COALESCE(NULLIF(page_path,''),'Not supplied') AS page,COUNT(*)::int AS arrivals FROM visitor_events WHERE event_type='visitor.connected' AND received_at>=NOW()-($1::int*INTERVAL '1 day') GROUP BY 1 ORDER BY arrivals DESC LIMIT 10",[days]),
-  pool.query("SELECT DISTINCT ON(visitor_id) visitor_id,event_type,page_path,event_at,received_at FROM visitor_events ORDER BY visitor_id,received_at DESC")
+ const [totals,online,offline,daily,pages]=await Promise.all([
+  pool.query("SELECT COUNT(DISTINCT visitor_id)::int AS unique_visitors,COUNT(*)::int AS page_views FROM site_visitor_page_views WHERE viewed_at>=NOW()-($1::int*INTERVAL '1 day')",[days]),
+  pool.query("SELECT COUNT(*)::int AS currently_online FROM site_visitors WHERE last_seen_at>=NOW()-INTERVAL '90 seconds'"),
+  pool.query("SELECT COUNT(*)::int AS offline_sessions FROM site_visitors WHERE last_seen_at<NOW()-INTERVAL '90 seconds' AND last_seen_at>=NOW()-($1::int*INTERVAL '1 day')",[days]),
+  pool.query("SELECT TO_CHAR(DATE_TRUNC('day',viewed_at),'YYYY-MM-DD') AS day,COUNT(DISTINCT visitor_id)::int AS visitors,COUNT(*)::int AS page_views FROM site_visitor_page_views WHERE viewed_at>=NOW()-($1::int*INTERVAL '1 day') GROUP BY 1 ORDER BY 1",[days]),
+  pool.query("SELECT page_path AS page,COUNT(*)::int AS page_views FROM site_visitor_page_views WHERE viewed_at>=NOW()-($1::int*INTERVAL '1 day') GROUP BY 1 ORDER BY page_views DESC LIMIT 20",[days])
  ]);
- const active=latest.rows.filter(v=>v.event_type==='visitor.connected');
- res.json({days,uniqueVisitors:totals.rows[0].unique_visitors,arrivals:totals.rows[0].arrivals,departures:totals.rows[0].departures,currentlyOnline:active.length,daily:daily.rows,entryPages:pages.rows});
+ res.json({days,uniqueVisitors:totals.rows[0].unique_visitors,currentlyOnline:online.rows[0].currently_online,pageViews:totals.rows[0].page_views,offlineSessions:offline.rows[0].offline_sessions,daily:daily.rows,entryPages:pages.rows});
 }));
 app.get("/api/admin/visitors/:visitorId/events",admin,route(async(req,res)=>{
  const id=String(req.params.visitorId||"");
  if(!/^[A-Za-z0-9._:-]{1,80}$/.test(id))return res.status(400).json({error:"Invalid visitor ID."});
- const result=await pool.query("SELECT event_type,page_path,event_at,received_at FROM visitor_events WHERE visitor_id=$1 ORDER BY received_at DESC LIMIT 100",[id]);
- res.json({events:result.rows});
+ const [site,smartsupp]=await Promise.all([
+  pool.query("SELECT 'page_view' AS event_type,page_path,viewed_at AS event_at,viewed_at AS received_at FROM site_visitor_page_views WHERE visitor_id=$1 ORDER BY viewed_at DESC LIMIT 100",[id]),
+  pool.query("SELECT event_type,page_path,event_at,received_at FROM visitor_events WHERE visitor_id=$1 ORDER BY received_at DESC LIMIT 100",[id])
+ ]);
+ const events=[...site.rows,...smartsupp.rows].sort((a,b)=>new Date(b.event_at||b.received_at)-new Date(a.event_at||a.received_at)).slice(0,100);
+ res.json({events});
 }));
-app.get("/api/admin/visitors",admin,route(async(req,res)=>{const result=await pool.query("SELECT DISTINCT ON (visitor_id) visitor_id,event_type,page_path,event_at,received_at FROM visitor_events ORDER BY visitor_id,received_at DESC LIMIT 500");const visitors=result.rows.map(v=>({visitorId:v.visitor_id,status:v.event_type==="visitor.connected"?"online":"offline",page:v.page_path||"Not supplied",lastSeen:v.event_at||v.received_at}));res.json({online:visitors.filter(v=>v.status==="online").length,recent:visitors.sort((a,b)=>new Date(b.lastSeen)-new Date(a.lastSeen)).slice(0,100)});}));
+app.get("/api/admin/visitors",admin,route(async(req,res)=>{
+ const [siteRows,sitePages,smartsuppRows]=await Promise.all([
+  pool.query("SELECT visitor_id,country,city,region,current_path,last_seen_at FROM site_visitors ORDER BY last_seen_at DESC LIMIT 500"),
+  pool.query("SELECT visitor_id,page_path,viewed_at FROM site_visitor_page_views WHERE viewed_at>=NOW()-INTERVAL '90 days' ORDER BY viewed_at DESC LIMIT 10000"),
+  pool.query("SELECT DISTINCT ON (visitor_id) visitor_id,event_type,page_path,event_at,received_at FROM visitor_events ORDER BY visitor_id,received_at DESC LIMIT 500")
+ ]);
+ const pageMap=new Map();
+ for(const p of sitePages.rows){const list=pageMap.get(p.visitor_id)||[];if(list.length<20)list.push({page:p.page_path,viewedAt:p.viewed_at});pageMap.set(p.visitor_id,list);}
+ const recent=siteRows.rows.map(v=>({
+  visitorId:v.visitor_id,
+  status:new Date(v.last_seen_at).getTime()>=Date.now()-90000?"online":"offline",
+  page:v.current_path||"Not supplied",
+  location:[v.city,v.region,v.country].filter(Boolean).join(", ")||"Unavailable",
+  lastSeen:v.last_seen_at,
+  pages:pageMap.get(v.visitor_id)||[]
+ }));
+ for(const v of smartsuppRows.rows){
+  if(recent.some(item=>item.visitorId===v.visitor_id))continue;
+  recent.push({visitorId:v.visitor_id,status:v.event_type==="visitor.connected"?"online":"offline",page:v.page_path||"Not supplied",location:"Unavailable",lastSeen:v.event_at||v.received_at,pages:v.page_path?[{page:v.page_path,viewedAt:v.event_at||v.received_at}]:[]});
+ }
+ recent.sort((a,b)=>new Date(b.lastSeen)-new Date(a.lastSeen));
+ res.json({online:recent.filter(v=>v.status==="online").length,recent:recent.slice(0,100)});
+}));
 app.get("/api/admin/support-requests",admin,route(async(req,res)=>res.json({requests:(await pool.query("SELECT * FROM support_requests ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END,id DESC LIMIT 500")).rows})));
 app.patch("/api/admin/support-requests/:id",admin,route(async(req,res)=>{const id=Number(req.params.id),s=clean(req.body.status),note=clean(req.body.adminNote).slice(0,2000);if(!Number.isSafeInteger(id)||id<1||!["open","in_progress","closed"].includes(s))return res.status(400).json({error:"Invalid support request or status."});const c=await pool.connect();try{await c.query("BEGIN");const u=await c.query("UPDATE support_requests SET status=$1,admin_note=$2 WHERE id=$3 RETURNING id",[s,note,id]);if(!u.rowCount){await c.query("ROLLBACK");return res.status(404).json({error:"Support request not found."});}await c.query("INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5)",[req.session.userId,"update_support_request","support_request",id,s]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}res.json({ok:true});}));
 app.post("/api/admin/contributions",admin,route(async(req,res)=>{const sid=clean(req.body.supporterId),amount=Number(req.body.amount),ref=clean(req.body.reference),method=clean(req.body.paymentMethod)||"Customer service recorded",note=clean(req.body.customerServiceNote);if(!Number.isFinite(amount)||amount<100||amount>100000000||ref.length<4||ref.length>120||method.length>100||note.length<8||note.length>1000)return res.status(400).json({error:"Enter a valid amount (minimum USD $100), payment reference, payment method and customer-service confirmation."});const u=(await pool.query("SELECT id FROM users WHERE supporter_id=$1",[sid])).rows[0];if(!u)return res.status(404).json({error:"Supporter not found."});const c=await pool.connect();let id;try{await c.query("BEGIN");id=(await c.query("INSERT INTO contributions(user_id,amount,reference,payment_method,customer_service_note,status) VALUES($1,$2,$3,$4,$5,'pending') RETURNING id",[u.id,amount,ref,method,note])).rows[0].id;await c.query("INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5)",[req.session.userId,"record_pending_contribution","contribution",id,JSON.stringify({reference:ref,paymentMethod:method,amount})]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}res.status(201).json({id,status:"pending",message:"Payment record created as pending. Do not credit the supporter until customer service independently confirms cleared funds."});}));
@@ -350,7 +388,7 @@ app.use("/api",(req,res)=>res.status(404).json({error:"API route not found."}));
 app.use((err,req,res,next)=>{console.error("Request failed:",{path:req.path,method:req.method,message:err?.message,code:err?.code});if(res.headersSent)return next(err);res.status(500).json({error:"An unexpected server error occurred.",diagnostic:{path:req.path,message:String(err?.message||"Unknown error").slice(0,240),code:err?.code||null}});});
 async function init(){
  if(cloudflareWorker){
-  const requiredTables=["users","contributions","support_requests","audit_logs","user_sessions","password_reset_tokens","announcements","announcement_comments","complaints","referrals","visitor_events"];
+  const requiredTables=["users","contributions","support_requests","audit_logs","user_sessions","password_reset_tokens","announcements","announcement_comments","complaints","referrals","visitor_events","site_visitors","site_visitor_page_views"];
   const tableRows=await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
   const available=new Set(tableRows.rows.map(row=>row.table_name));
   const missing=requiredTables.filter(name=>!available.has(name));
