@@ -49,13 +49,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
-          SMARTSUPP_WEBHOOK_SECRET: ${{ secrets.SMARTSUPP_WEBHOOK_SECRET }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN repository/environment secret" && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing CLOUDFLARE_ACCOUNT_ID repository/environment secret" && exit 1)
           test -n "$SESSION_SECRET" || (echo "Missing SESSION_SECRET production secret" && exit 1)
           test "${#SESSION_SECRET}" -ge 32 || (echo "SESSION_SECRET must contain at least 32 characters" && exit 1)
-          test -n "$SMARTSUPP_WEBHOOK_SECRET" || (echo "Missing SMARTSUPP_WEBHOOK_SECRET repository/environment secret. Create a Smartsupp webhook endpoint secret and store the same value here." && exit 1)
 
       - name: Configure production session secret
         env:
@@ -78,26 +76,14 @@ jobs:
           echo "Cloudflare secret API failed after five attempts."
           exit 1
 
-      - name: Configure Smartsupp webhook signing secret
+      - name: Verify Smartsupp webhook signing secret exists in Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SMARTSUPP_WEBHOOK_SECRET: ${{ secrets.SMARTSUPP_WEBHOOK_SECRET }}
         run: |
-          set -uo pipefail
-          for attempt in 1 2 3 4 5; do
-            echo "Configuring Smartsupp webhook signing secret (attempt $attempt/5)"
-            if printf '%s' "$SMARTSUPP_WEBHOOK_SECRET" | bunx wrangler@4.160.0 secret put SMARTSUPP_WEBHOOK_SECRET; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 5 ]; then
-              delay=$((attempt * 15))
-              echo "Cloudflare secret API did not complete; retrying in ${delay}s."
-              sleep "$delay"
-            fi
-          done
-          echo "Cloudflare secret API failed after five attempts."
-          exit 1
+          set -euo pipefail
+          secrets="$(bunx wrangler@4.160.0 secret list --format json --name dkp-structures)"
+          printf '%s' "$secrets" | node -e 'const fs = require("node:fs"); const items = JSON.parse(fs.readFileSync(0, "utf8")); if (!items.some(item => item.name === "SMARTSUPP_WEBHOOK_SECRET")) { console.error("Missing SMARTSUPP_WEBHOOK_SECRET on the production Cloudflare Worker."); process.exit(1); } console.log("Smartsupp webhook signing secret is present in Cloudflare.");'
 
       - name: Deploy Cloudflare Worker
         env:
