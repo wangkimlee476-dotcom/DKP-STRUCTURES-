@@ -233,6 +233,25 @@ app.get("/api/dashboard",auth,route(async(req,res)=>{
 app.patch("/api/profile/target",auth,route(async(req,res)=>{const t=Number(req.body.target);if(!Number.isFinite(t)||t<100||t>100000000)return res.status(400).json({error:"Enter a target of at least USD $100."});await pool.query("UPDATE users SET personal_target=$1 WHERE id=$2",[t,req.session.userId]);res.json({target:t});}));
 
 /* Supporter community: management announcements, private complaints and public recognition. */
+/* Public homepage statistics. Only verified payments count; supporter identities are exposed only with ranking consent. */
+app.get("/api/public-support",route(async(req,res)=>{
+ const [summary,top,monthly,supporters]=await Promise.all([
+  pool.query("SELECT (SELECT COUNT(*)::int FROM users WHERE role='supporter') AS registered_supporters,(SELECT COUNT(*)::int FROM contributions WHERE status='verified') AS verified_contributions,(SELECT COALESCE(SUM(amount),0)::numeric(14,2) FROM contributions WHERE status='verified') AS verified_total"),
+  pool.query("SELECT COALESCE(NULLIF(u.public_display_name,''),u.full_name) AS name,u.avatar_data AS avatar,SUM(c.amount)::numeric(14,2) AS verified_total FROM contributions c JOIN users u ON u.id=c.user_id WHERE c.status='verified' AND u.show_in_ranking=TRUE GROUP BY u.id,u.public_display_name,u.full_name,u.avatar_data ORDER BY SUM(c.amount) DESC,u.id ASC LIMIT 1"),
+  pool.query("SELECT COALESCE(NULLIF(u.public_display_name,''),u.full_name) AS name,u.avatar_data AS avatar,SUM(c.amount)::numeric(14,2) AS verified_total FROM contributions c JOIN users u ON u.id=c.user_id WHERE c.status='verified' AND c.verified_at>=date_trunc('month',NOW()) AND u.show_in_ranking=TRUE GROUP BY u.id,u.public_display_name,u.full_name,u.avatar_data ORDER BY SUM(c.amount) DESC,u.id ASC LIMIT 1"),
+  pool.query("SELECT COALESCE(NULLIF(public_display_name,''),full_name) AS name,avatar_data AS avatar FROM users WHERE role='supporter' AND show_in_ranking=TRUE ORDER BY created_at DESC,id DESC LIMIT 12")
+ ]);
+ const s=summary.rows[0];
+ res.set("Cache-Control","public, max-age=30, stale-while-revalidate=30");
+ res.json({
+  registeredSupporters:Number(s.registered_supporters||0),
+  verifiedContributions:Number(s.verified_contributions||0),
+  verifiedTotal:Number(s.verified_total||0),
+  topSupporter:top.rows[0]?{name:top.rows[0].name,avatar:top.rows[0].avatar||"",verifiedTotal:Number(top.rows[0].verified_total||0)}:null,
+  monthlyTopSupporter:monthly.rows[0]?{name:monthly.rows[0].name,avatar:monthly.rows[0].avatar||"",verifiedTotal:Number(monthly.rows[0].verified_total||0)}:null,
+  supporters:supporters.rows.map(row=>({name:row.name,avatar:row.avatar||""}))
+ });
+}));
 app.get("/api/rankings",route(async(req,res)=>{
  const period=clean(req.query.period||"lifetime");
  if(!["monthly","lifetime"].includes(period))return res.status(400).json({error:"Choose monthly or lifetime ranking."});
