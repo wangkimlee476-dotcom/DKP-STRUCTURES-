@@ -736,9 +736,14 @@ async function loadPublicSupportFigures() {
     const leader=data.topSupporter;
     if(topArea&&topPhoto&&topName&&topAmount){
       topPhoto.replaceChildren();
-      if(leader&&leader.avatar){
-        const img=document.createElement("img");img.src=leader.avatar;img.alt="Top supporter profile photo";img.loading="lazy";topPhoto.appendChild(img);
-        topName.textContent=(leader.name||"Supporter").trim();
+      if(leader&&leader.name){
+        const displayName=String(leader.name||"Supporter").trim();
+        if(leader.avatar){
+          const img=document.createElement("img");img.src=leader.avatar;img.alt="Top supporter profile photo";img.loading="lazy";topPhoto.appendChild(img);
+        }else{
+          const initial=document.createElement("span");initial.className="top-supporter-placeholder";initial.textContent=displayName.charAt(0).toUpperCase();topPhoto.appendChild(initial);
+        }
+        topName.textContent=displayName;
         topAmount.textContent=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(leader.verifiedTotal||0))+" verified";
         topArea.hidden=false;
       }else{topArea.hidden=true;}
