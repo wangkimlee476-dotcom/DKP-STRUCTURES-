@@ -40,8 +40,4 @@ jobs:
 
       - name: Deploy production Worker
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/cloudflare-workers' || github.ref == 'refs/heads/rebuild/professional-functional') && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+        run: npx --yes wrangler@4 deploy
