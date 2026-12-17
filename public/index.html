@@ -302,6 +302,39 @@ main.wrap{width:100%;max-width:1220px;margin:0 auto;padding:0 22px;box-sizing:bo
 .hero-photo img{display:block;width:100%;height:100%;min-height:0;max-height:none;object-fit:cover;object-position:center;margin:0 auto}
 @media(max-width:760px){.hero-photo{width:100%;height:auto;min-height:0}.hero-photo img{width:100%;height:auto;min-height:0;max-height:none;object-fit:contain;object-position:center}}
 
+
+/* Final responsive repair: preserve the site's centered desktop width and prevent mobile drift. */
+html,body{width:100%;max-width:100%;overflow-x:clip}
+body{min-width:0}
+main.wrap{width:min(100%,1160px);max-width:1160px;margin:0 auto;padding:0 22px;box-sizing:border-box}
+.hero{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
+.hero-copy,.hero-photo{min-width:0;max-width:100%;box-sizing:border-box}
+.hero-photo{margin:0;padding:0;width:100%;height:100%;min-height:0;overflow:hidden}
+.hero-photo img{display:block;width:100%;height:100%;max-width:100%;min-width:0;object-fit:cover;object-position:center 38%;image-rendering:auto}
+.section h2{color:#f0d58e!important}
+.section p{color:#f0f3ef}
+.section p.muted,.section .muted{color:#c3d0c8!important}
+.section a{color:#e6c782}
+@media(max-width:760px){
+  html,body{overflow-x:hidden}
+  main.wrap{width:100%;max-width:100%;padding:0}
+  .hero{display:grid;grid-template-columns:minmax(0,1fr);width:100%;margin:0;min-height:0;border-radius:0}
+  .hero-copy{width:100%;padding:30px 22px 26px}
+  .hero-photo{display:block;width:100%;height:auto;min-height:0;margin:0}
+  .hero-photo img{width:100%;height:auto;max-height:none;min-height:0;object-fit:cover;object-position:center 38%;aspect-ratio:16/9}
+  .section{padding:34px 22px}
+  .photo-grid,.grid,.vision-grid{min-width:0}
+  .photo-card img{max-width:100%}
+  .top>.wrap.nav{width:100%;max-width:100%;box-sizing:border-box}
+  .links{max-width:100%;min-width:0}
+}
+@media(min-width:761px){
+  main.wrap{padding:0 22px}
+  .hero{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);min-height:clamp(580px,64vw,760px)}
+  .hero-photo{height:auto;min-height:100%}
+  .hero-photo img{height:100%;min-height:580px;object-fit:cover}
+}
+
 </style>
 <style id="dkp-language-style">.dkp-language-select{max-width:190px;min-width:132px;padding:8px 10px;border:1px solid #c5a46d;border-radius:9px;background:#fff;color:#14263d;font:600 13px system-ui;z-index:10001}.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}body{top:0!important}#google_translate_element{display:none!important}@media(max-width:700px){.dkp-language-select{max-width:150px;min-width:120px;margin:6px 0}}</style><!-- Smartsupp official visitor tracking code -->
 <script>
