@@ -186,22 +186,34 @@ async function main() {
     assert.ok(adminReferral, "Admin must see the referred registration.");
     assert.equal(Number(adminReferral.points_awarded), 20, "Admin referral activity must show 20 points awarded.");
     assert.equal(Number(adminReferral.referrer_points_total), 20, "Admin referral activity must show the referrer's points total.");
-    const verified = await request(`/api/admin/contributions/${contributionId}/verify`, {
+    const approved = await request(`/api/admin/contributions/${contributionId}/approve`, {
       method: "PATCH",
       cookie: adminCookie,
-      body: { adminNote: "Synthetic integration test only; verified against test fixture." }
+      body: { adminNote: "Synthetic integration test only; payment independently checked in test fixture." }
     });
-    assert.equal(verified.response.status, 200, JSON.stringify(verified.data));
+    assert.equal(approved.response.status, 200, JSON.stringify(approved.data));
+    assert.equal(approved.data.status, "approved", "Approval must place the request in the approved-but-not-credited state.");
 
-    const secondVerify = await request(`/api/admin/contributions/${contributionId}/verify`, {
+    const dashboardAfterApproval = await request("/api/dashboard", { cookie: adminCookie });
+    assert.equal(Number(dashboardAfterApproval.data.verifiedTotal), 0, "Approval alone must not change the supporter balance.");
+
+    const credited = await request(`/api/admin/contributions/${contributionId}/credit`, {
       method: "PATCH",
       cookie: adminCookie,
-      body: { adminNote: "Attempt to verify the same record a second time." }
+      body: { adminNote: "Synthetic integration test only; separate credit action confirmed." }
     });
-    assert.equal(secondVerify.response.status, 409, "A contribution must not be credited twice.");
+    assert.equal(credited.response.status, 200, JSON.stringify(credited.data));
+    assert.equal(credited.data.status, "verified", "The separate credit action must mark the approved contribution as credited.");
+
+    const secondCredit = await request(`/api/admin/contributions/${contributionId}/credit`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: { adminNote: "Attempt to credit the same record a second time." }
+    });
+    assert.equal(secondCredit.response.status, 409, "A contribution must not be credited twice.");
 
     const dashboardAfter = await request("/api/dashboard", { cookie: adminCookie });
-    assert.equal(Number(dashboardAfter.data.verifiedTotal), 125, "Only the verified contribution must increase the total.");
+    assert.equal(Number(dashboardAfter.data.verifiedTotal), 125, "Only the separately credited contribution must increase the total.");
 
     const support = await request("/api/support-requests", {
       method: "POST",
