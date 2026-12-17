@@ -190,10 +190,61 @@ app.patch("/api/profile/password",auth,route(async(req,res)=>{
 }));
 app.post("/api/password/forgot",rateLimit({windowMs:3600000,limit:5}),route(async(req,res)=>{
  const email=clean(req.body.email).toLowerCase();
- if(!emailOk(email))return res.status(400).json({error:"Enter the email address on your account."});
- const u=(await pool.query("SELECT id,full_name,country FROM users WHERE email=$1",[email])).rows[0];
- if(u)await pool.query("INSERT INTO support_requests(user_id,name,email,country,request_type,message) VALUES($1,$2,$3,$4,'account',$5)",[u.id,u.full_name,email,u.country,"Password reset requested. Please verify the requester's control of the registered email before issuing a one-time reset link."]);
- res.json({ok:true,message:"If the address belongs to an account, a password-recovery request has been sent to the support team. The team must verify ownership before issuing a reset link."});
+ if(!emailOk(email))return res.status(400).json({error:"Enter the email address registered to your supporter account."});
+ const u=(await pool.query("SELECT id FROM users WHERE email=$1 AND role='supporter'",[email])).rows[0];
+ if(!u)return res.json({ok:true,message:"If this email belongs to a supporter account, an account-reset request has been recorded. Keep this same browser open and check for approval."});
+ const browserHash=crypto.createHash("sha256").update(String(req.sessionID)).digest("hex");
+ const client=await pool.connect();let requestId;
+ try{
+  await client.query("BEGIN");
+  const existing=await client.query("SELECT id FROM passwordless_recovery_requests WHERE user_id=$1 AND session_hash=$2 AND status IN ('pending','approved') AND expires_at>NOW() AND consumed_at IS NULL ORDER BY id DESC LIMIT 1 FOR UPDATE",[u.id,browserHash]);
+  if(existing.rowCount)requestId=existing.rows[0].id;
+  else requestId=(await client.query("INSERT INTO passwordless_recovery_requests(user_id,session_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '2 hours') RETURNING id",[u.id,browserHash])).rows[0].id;
+  await client.query("COMMIT");
+ }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ req.session.recoveryRequestId=Number(requestId);
+ req.session.cookie.maxAge=2*60*60*1000;
+ await new Promise((resolve,reject)=>req.session.save(error=>error?reject(error):resolve()));
+ res.set("Cache-Control","no-store");
+ res.json({ok:true,message:"Your account-reset request has been submitted. Keep this same browser open; once an administrator approves it, this browser will sign you in and ask you to create a new password. No reset link or code is needed."});
+}));
+app.get("/api/password/recovery-status",rateLimit({windowMs:60000,limit:60}),route(async(req,res)=>{
+ const requestId=Number(req.session.recoveryRequestId);
+ if(!Number.isSafeInteger(requestId)||requestId<1)return res.status(404).json({error:"No active account-reset request was found in this browser."});
+ const client=await pool.connect();let request;
+ try{
+  await client.query("BEGIN");
+  request=(await client.query("SELECT id,user_id,status FROM passwordless_recovery_requests WHERE id=$1 AND session_hash=$2 AND expires_at>NOW() AND consumed_at IS NULL FOR UPDATE",[requestId,crypto.createHash("sha256").update(String(req.sessionID)).digest("hex")])).rows[0];
+  if(!request){await client.query("COMMIT");return res.status(404).json({error:"This account-reset request has expired. Please submit a new request."});}
+  if(request.status==="approved")await client.query("UPDATE passwordless_recovery_requests SET consumed_at=NOW() WHERE id=$1 AND consumed_at IS NULL",[requestId]);
+  await client.query("COMMIT");
+ }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ if(request.status==="pending")return res.json({status:"pending",message:"Your request is waiting for administrator review."});
+ if(request.status==="rejected")return res.json({status:"rejected",message:"Your request was not approved. Please contact DKP STRUCTURES support."});
+ await new Promise((resolve,reject)=>req.session.regenerate(error=>error?reject(error):resolve()));
+ req.session.userId=Number(request.user_id);
+ req.session.mustChangePassword=true;
+ req.session.cookie.maxAge=10*60*1000;
+ await new Promise((resolve,reject)=>req.session.save(error=>error?reject(error):resolve()));
+ res.set("Cache-Control","no-store");
+ res.json({status:"approved",authenticated:true,message:"Your account access has been restored. Create a new password to continue."});
+}));
+app.get("/api/password/recovery-session",authSession,route(async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ res.json({requiresPasswordChange:req.session.mustChangePassword===true});
+}));
+app.post("/api/password/recovery-complete",authSession,rateLimit({windowMs:900000,limit:8}),route(async(req,res)=>{
+ if(req.session.mustChangePassword!==true)return res.status(403).json({error:"This account is not awaiting a recovery password change."});
+ const password=String(req.body.newPassword||""),confirmation=String(req.body.confirmPassword||"");
+ if(password.length<12||password.length>128||password!==confirmation)return res.status(400).json({error:"Enter matching passwords between 12 and 128 characters."});
+ const userId=Number(req.session.userId),hash=await bcrypt.hash(password,12);
+ await pool.query("UPDATE users SET password_hash=$1 WHERE id=$2",[hash,userId]);
+ await new Promise((resolve,reject)=>req.session.regenerate(error=>error?reject(error):resolve()));
+ req.session.userId=userId;
+ req.session.cookie.maxAge=8*60*60*1000;
+ await new Promise((resolve,reject)=>req.session.save(error=>error?reject(error):resolve()));
+ await pool.query("DELETE FROM user_sessions WHERE sess->>'userId'=$1 AND sid<>$2",[String(userId),req.sessionID]);
+ res.json({ok:true,message:"Your new password is active. You are now signed in."});
 }));
 app.post("/api/password/reset",rateLimit({windowMs:900000,limit:8}),route(async(req,res)=>{
  const token=String(req.body.token||""),password=String(req.body.newPassword||"");
