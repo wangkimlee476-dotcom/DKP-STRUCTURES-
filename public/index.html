@@ -335,6 +335,93 @@ main.wrap{width:min(100%,1160px);max-width:1160px;margin:0 auto;padding:0 22px;b
   .hero-photo img{height:100%;min-height:580px;object-fit:cover}
 }
 
+
+/* DKP hero: a single continuous photographic background with an emerald text fade.
+   The image stays behind the copy and actions on desktop and mobile. */
+.hero{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  display:flex!important;
+  align-items:center!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-height:clamp(650px,66vw,820px)!important;
+  height:auto!important;
+  margin:0 auto 28px!important;
+  padding:clamp(34px,5.5vw,68px)!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#062b20!important;
+  box-shadow:none!important;
+}
+.hero-photo{
+  position:absolute!important;
+  inset:0!important;
+  z-index:-2!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  margin:0!important;
+  overflow:hidden!important;
+  pointer-events:none!important;
+}
+.hero-photo img{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  object-fit:cover!important;
+  object-position:62% center!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+.hero:before{
+  content:""!important;
+  position:absolute!important;
+  inset:0!important;
+  z-index:-1!important;
+  pointer-events:none!important;
+  background:linear-gradient(90deg,rgba(5,39,29,.99) 0%,rgba(5,39,29,.97) 27%,rgba(5,39,29,.86) 44%,rgba(5,39,29,.56) 61%,rgba(5,39,29,.18) 82%,rgba(5,39,29,.08) 100%)!important;
+}
+.hero:after{display:none!important}
+.hero-copy{
+  position:relative!important;
+  z-index:1!important;
+  width:min(100%,560px)!important;
+  max-width:560px!important;
+  padding:0!important;
+  background:transparent!important;
+}
+.hero-copy:before{display:none!important}
+.hero .hero-kicker{color:#e6d3a0!important}
+.hero h1{color:#fff!important}
+.hero h2{color:#e6d3a0!important}
+.hero .hero-mission{color:#f1f4ef!important;max-width:540px!important}
+.hero .hero-actions{position:relative!important;z-index:2!important}
+@media(max-width:760px){
+  main.wrap{width:100%!important;max-width:100%!important;padding:0!important}
+  .hero{
+    min-height:760px!important;
+    padding:34px 22px!important;
+    margin:0 auto 22px!important;
+    border-radius:0!important;
+    align-items:center!important;
+  }
+  .hero-photo img{object-position:68% center!important}
+  .hero:before{
+    background:linear-gradient(90deg,rgba(5,39,29,.98) 0%,rgba(5,39,29,.94) 42%,rgba(5,39,29,.78) 66%,rgba(5,39,29,.42) 100%)!important;
+  }
+  .hero-copy{width:100%!important;max-width:100%!important}
+  .hero h1{font-size:clamp(42px,12vw,66px)!important;line-height:1.02!important}
+  .hero .hero-mission{font-size:16px!important;line-height:1.62!important;max-width:100%!important}
+  .hero .hero-actions{gap:10px!important;flex-wrap:wrap!important}
+  .hero .hero-actions .btn,.hero .hero-actions .ghost{flex:1 1 140px!important;min-height:54px!important}
+}
+
 </style>
 <style id="dkp-language-style">.dkp-language-select{max-width:190px;min-width:132px;padding:8px 10px;border:1px solid #c5a46d;border-radius:9px;background:#fff;color:#14263d;font:600 13px system-ui;z-index:10001}.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}body{top:0!important}#google_translate_element{display:none!important}@media(max-width:700px){.dkp-language-select{max-width:150px;min-width:120px;margin:6px 0}}
 /* Final hero composition: fixed frame, text overlay treatment, no page-width growth. */
@@ -1229,86 +1316,3 @@ loadDashboard();
 </script>
 <script src="/language.js" defer></script></body>
 </html>
-
-
-/* Final homepage hero correction: one continuous blended photo background.
-   Keep the image full-bleed behind the copy; never render it as a side panel. */
-.hero{
-  position:relative;
-  isolation:isolate;
-  overflow:hidden;
-  width:100%;
-  max-width:100%;
-  min-height:560px;
-  margin:22px auto 28px;
-  padding:clamp(28px,5.5vw,68px);
-  display:flex;
-  align-items:center;
-  background:#0b3025;
-  border:1px solid #b99a6255;
-  border-radius:18px;
-}
-.hero-photo{
-  position:absolute;
-  inset:0;
-  z-index:-2;
-  width:100%;
-  height:100%;
-  margin:0;
-  overflow:hidden;
-  pointer-events:none;
-}
-.hero-photo img{
-  display:block;
-  width:100%;
-  height:100%;
-  object-fit:cover;
-  object-position:62% center;
-}
-.hero:before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  pointer-events:none;
-  background:linear-gradient(90deg,
-    rgba(7,39,29,.99) 0%,
-    rgba(7,39,29,.96) 27%,
-    rgba(7,39,29,.82) 43%,
-    rgba(7,39,29,.48) 59%,
-    rgba(7,39,29,.12) 78%,
-    rgba(7,39,29,.04) 100%);
-}
-.hero-copy{
-  position:relative;
-  z-index:1;
-  width:min(100%,560px);
-  max-width:560px;
-}
-.hero .hero-kicker{color:#e6d3a0}
-.hero h1{color:#fff}
-.hero h2{color:#e6d3a0}
-.hero .hero-mission{color:#f1f4ef;max-width:540px}
-.hero .hero-actions{position:relative;z-index:2}
-@media(max-width:700px){
-  .hero{
-    min-height:680px;
-    padding:34px 22px;
-    margin:14px auto 22px;
-    border-radius:14px;
-    align-items:center;
-  }
-  .hero-photo img{object-position:64% center}
-  .hero:before{
-    background:linear-gradient(90deg,
-      rgba(7,39,29,.98) 0%,
-      rgba(7,39,29,.94) 40%,
-      rgba(7,39,29,.78) 63%,
-      rgba(7,39,29,.38) 100%);
-  }
-  .hero-copy{width:100%;max-width:100%}
-  .hero h1{font-size:clamp(42px,12vw,66px);line-height:1.02}
-  .hero .hero-mission{font-size:16px;line-height:1.62;max-width:100%}
-  .hero .hero-actions{gap:10px}
-  .hero .hero-actions .btn,.hero .hero-actions .ghost{flex:1 1 140px;min-height:54px}
-}
