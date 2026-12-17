@@ -336,7 +336,28 @@ main.wrap{width:min(100%,1160px);max-width:1160px;margin:0 auto;padding:0 22px;b
 }
 
 </style>
-<style id="dkp-language-style">.dkp-language-select{max-width:190px;min-width:132px;padding:8px 10px;border:1px solid #c5a46d;border-radius:9px;background:#fff;color:#14263d;font:600 13px system-ui;z-index:10001}.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}body{top:0!important}#google_translate_element{display:none!important}@media(max-width:700px){.dkp-language-select{max-width:150px;min-width:120px;margin:6px 0}}</style><!-- Smartsupp official visitor tracking code -->
+<style id="dkp-language-style">.dkp-language-select{max-width:190px;min-width:132px;padding:8px 10px;border:1px solid #c5a46d;border-radius:9px;background:#fff;color:#14263d;font:600 13px system-ui;z-index:10001}.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}body{top:0!important}#google_translate_element{display:none!important}@media(max-width:700px){.dkp-language-select{max-width:150px;min-width:120px;margin:6px 0}}
+/* Final hero composition: fixed frame, text overlay treatment, no page-width growth. */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+main.wrap{width:100%;max-width:1220px;margin-inline:auto;padding-inline:22px;box-sizing:border-box}
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);width:100%;max-width:100%;height:clamp(580px,64vw,760px);min-height:0;margin:0 auto;overflow:hidden;box-sizing:border-box}
+.hero-copy{position:relative;z-index:2;min-width:0;box-sizing:border-box}
+.hero-photo{position:relative;display:block;width:100%;height:100%;min-height:0;margin:0;overflow:hidden;box-sizing:border-box}
+.hero-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,43,32,.28),rgba(6,43,32,0) 48%),linear-gradient(0deg,rgba(6,20,16,.12),transparent 40%);pointer-events:none}
+.hero-photo img{display:block;width:100%;height:100%;min-height:0;max-height:none;object-fit:cover;object-position:center 42%;border:0;border-radius:0;box-shadow:none}
+.hero-copy:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(110deg,#062b20 0%,#062b20 82%,rgba(6,43,32,.96) 100%)}
+.hero h1,.hero h2,.hero-kicker,.hero-mission,.hero-actions{position:relative;z-index:1}
+@media(max-width:760px){
+ main.wrap{max-width:100%;padding:0}
+ .hero{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}
+ .hero-copy{padding:30px 22px 26px}
+ .hero-photo{height:auto;aspect-ratio:16/9;min-height:0}
+ .hero-photo img{height:100%;aspect-ratio:16/9;object-position:center 42%}
+ .hero-photo:after{background:linear-gradient(0deg,rgba(6,43,32,.16),transparent 55%)}
+}
+@media(min-width:761px){.hero-photo{height:100%}.hero-photo img{height:100%}}
+
+</style><!-- Smartsupp official visitor tracking code -->
 <script>
 var _smartsupp = _smartsupp || {};
 _smartsupp.key = '784368b32262fad3ade23c88b4e9972d8c1c85e9';
