@@ -262,14 +262,39 @@ app.post("/api/password/reset",rateLimit({windowMs:900000,limit:8}),route(async(
  }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
  res.json({ok:true,message:"Password reset complete. Please sign in with your new password."});
 }));
-app.post("/api/admin/users/:id/password-reset",admin,route(async(req,res)=>{
- const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Invalid supporter account."});
- const u=(await pool.query("SELECT id,email FROM users WHERE id=$1",[id])).rows[0];if(!u)return res.status(404).json({error:"Supporter account not found."});
- const token=crypto.randomBytes(32).toString("base64url"),hash=crypto.createHash("sha256").update(token).digest("hex");
- await pool.query("UPDATE password_reset_tokens SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL",[id]);
- await pool.query("INSERT INTO password_reset_tokens(user_id,token_hash,expires_at,created_by) VALUES($1,$2,NOW()+INTERVAL '30 minutes',$3)",[id,hash,req.session.userId]);
- const origin="https://"+String(req.get("host")||"dkp-structures.dkpstructures.workers.dev");
- res.status(201).json({email:u.email,resetUrl:origin+"/reset-password.html?token="+encodeURIComponent(token),expiresInMinutes:30,message:"Send this one-time link only to the verified account email. It expires in 30 minutes and can be used once."});
+app.get("/api/admin/password-recovery",admin,route(async(req,res)=>{
+ const rows=await pool.query("SELECT r.id,r.user_id,r.status,r.created_at,r.expires_at,r.approved_at,r.admin_note,u.supporter_id,u.full_name,u.email,u.country FROM passwordless_recovery_requests r JOIN users u ON u.id=r.user_id WHERE r.consumed_at IS NULL AND r.expires_at>NOW() ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,r.created_at DESC LIMIT 200");
+ res.json({requests:rows.rows});
+}));
+app.post("/api/admin/password-recovery/:id/approve",admin,route(async(req,res)=>{
+ const id=Number(req.params.id),note=clean(req.body.adminNote);
+ if(!Number.isSafeInteger(id)||id<1||note.length<10||note.length>1000)return res.status(400).json({error:"Record how the supporter identity was independently verified (10–1,000 characters)."});
+ const client=await pool.connect();
+ try{
+  await client.query("BEGIN");
+  const row=(await client.query("SELECT id,status,expires_at FROM passwordless_recovery_requests WHERE id=$1 FOR UPDATE",[id])).rows[0];
+  if(!row){await client.query("ROLLBACK");return res.status(404).json({error:"Account-reset request not found."});}
+  if(row.status!=="pending"||new Date(row.expires_at).getTime()<=Date.now()){await client.query("ROLLBACK");return res.status(409).json({error:"This request is no longer pending or has expired."});}
+  await client.query("UPDATE passwordless_recovery_requests SET status='approved',approved_by=$1,approved_at=NOW(),admin_note=$2 WHERE id=$3",[req.session.userId,note,id]);
+  await client.query("INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES($1,'approve_passwordless_recovery','passwordless_recovery',$2,$3)",[req.session.userId,id,note]);
+  await client.query("COMMIT");
+ }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ res.json({ok:true,message:"Account reset approved. The original browser can now sign in without a password and set a new one."});
+}));
+app.post("/api/admin/password-recovery/:id/reject",admin,route(async(req,res)=>{
+ const id=Number(req.params.id),note=clean(req.body.adminNote);
+ if(!Number.isSafeInteger(id)||id<1||note.length<8||note.length>1000)return res.status(400).json({error:"Enter a rejection reason of at least 8 characters."});
+ const client=await pool.connect();
+ try{
+  await client.query("BEGIN");
+  const row=(await client.query("SELECT id,status FROM passwordless_recovery_requests WHERE id=$1 FOR UPDATE",[id])).rows[0];
+  if(!row){await client.query("ROLLBACK");return res.status(404).json({error:"Account-reset request not found."});}
+  if(row.status!=="pending"){await client.query("ROLLBACK");return res.status(409).json({error:"Only pending requests can be rejected."});}
+  await client.query("UPDATE passwordless_recovery_requests SET status='rejected',rejected_by=$1,rejected_at=NOW(),admin_note=$2 WHERE id=$3",[req.session.userId,note,id]);
+  await client.query("INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES($1,'reject_passwordless_recovery','passwordless_recovery',$2,$3)",[req.session.userId,id,note]);
+  await client.query("COMMIT");
+ }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ res.json({ok:true,message:"Account-reset request rejected."});
 }));
 
 app.get("/api/dashboard",auth,route(async(req,res)=>{
