@@ -207,7 +207,7 @@ app.post("/api/password/forgot",rateLimit({windowMs:3600000,limit:5}),route(asyn
  req.session.cookie.maxAge=2*60*60*1000;
  await new Promise((resolve,reject)=>req.session.save(error=>error?reject(error):resolve()));
  res.set("Cache-Control","no-store");
- res.json({ok:true,message:"Your account-reset request has been submitted. Keep this same browser open; once an administrator approves it, this browser will sign you in and ask you to create a new password. No reset link or code is needed."});
+ res.json({ok:true,message:"If the email belongs to a supporter account, an account-reset request has been submitted. Keep this same browser open and check for approval."});
 }));
 app.get("/api/password/recovery-status",rateLimit({windowMs:60000,limit:60}),route(async(req,res)=>{
  const requestId=Number(req.session.recoveryRequestId);
