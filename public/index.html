@@ -527,6 +527,89 @@ main.wrap{width:100%;max-width:1220px;margin-inline:auto;padding-inline:22px;box
   .hero-copy{width:72%;padding-left:18px;padding-right:8px}
   .hero-mission{font-size:13px}
 }
+
+/* Final hero correction: one full-bleed blended image, never a side-by-side photo panel */
+.hero{
+  position:relative!important;
+  display:block!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:clamp(620px,72vw,820px)!important;
+  min-height:620px!important;
+  margin:0 auto!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#062b20!important;
+}
+.hero-photo{
+  position:absolute!important;
+  z-index:0!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+.hero-photo img{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  object-fit:cover!important;
+  object-position:62% center!important;
+}
+.hero-photo:after{
+  content:""!important;
+  position:absolute!important;
+  inset:0!important;
+  pointer-events:none!important;
+  background:linear-gradient(90deg,#062b20 0%,rgba(6,43,32,.98) 24%,rgba(6,43,32,.88) 43%,rgba(6,43,32,.48) 66%,rgba(6,43,32,.12) 100%),linear-gradient(0deg,rgba(6,30,22,.86) 0%,rgba(6,30,22,.08) 58%,rgba(6,30,22,.12) 100%)!important;
+}
+.hero-copy{
+  position:relative!important;
+  z-index:2!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  width:min(64%,760px)!important;
+  height:100%!important;
+  min-width:0!important;
+  padding:clamp(28px,4vw,58px)!important;
+  background:linear-gradient(90deg,#062b20 0%,rgba(6,43,32,.98) 70%,rgba(6,43,32,.72) 88%,rgba(6,43,32,0) 100%)!important;
+}
+.hero-actions{position:relative!important;z-index:4!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:12px!important;width:auto!important}
+.hero-actions .btn,.hero-actions .ghost{flex:0 0 auto!important;min-width:145px!important;min-height:56px!important}
+@media(max-width:700px){
+  .hero{height:auto!important;min-height:760px!important}
+  .hero-photo{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+  .hero-photo img{width:100%!important;height:100%!important;object-position:64% center!important}
+  .hero-photo:after{
+    background:linear-gradient(90deg,rgba(6,43,32,.98) 0%,rgba(6,43,32,.91) 43%,rgba(6,43,32,.58) 75%,rgba(6,43,32,.28) 100%),linear-gradient(0deg,#062b20 0%,rgba(6,43,32,.94) 19%,rgba(6,43,32,.18) 68%,rgba(6,43,32,.28) 100%)!important;
+  }
+  .hero-copy{
+    width:100%!important;
+    min-height:760px!important;
+    height:auto!important;
+    padding:38px 24px 34px!important;
+    justify-content:center!important;
+    background:linear-gradient(90deg,rgba(6,43,32,.97) 0%,rgba(6,43,32,.82) 62%,rgba(6,43,32,.35) 100%)!important;
+  }
+  .hero-kicker{font-size:clamp(15px,4vw,18px)!important}
+  .hero h1{font-size:clamp(44px,12vw,64px)!important}
+  .hero h2{font-size:clamp(20px,5.2vw,27px)!important}
+  .hero-mission{max-width:520px!important;font-size:16px!important;line-height:1.55!important}
+  .hero-actions{width:100%!important;flex-direction:row!important;align-items:stretch!important;gap:10px!important}
+  .hero-actions .btn,.hero-actions .ghost{flex:1 1 0!important;min-width:0!important;min-height:54px!important;padding:12px 8px!important;font-size:15px!important}
+}
+
 </style><!-- Smartsupp official visitor tracking code -->
 <script>
 var _smartsupp = _smartsupp || {};
