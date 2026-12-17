@@ -1,4 +1,5 @@
 name: Platform checks
+# Keep the premium admin and account-recovery branch under the same syntax and Worker bundle checks.
 
 on:
   pull_request:
