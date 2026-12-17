@@ -37,10 +37,13 @@ The Cloudflare Worker intentionally checks for an already-provisioned PostgreSQL
 - `support_requests`
 - `audit_logs`
 - `user_sessions`
-- `password_reset_tokens`
+- `password_reset_tokens` (legacy reset-token compatibility)
+- `passwordless_recovery_requests` (admin-approved, same-browser account recovery)
 - `visitor_events` (created only when the visitor-events migration has been applied)
 
 Also confirm the required user columns and the unique partial index `idx_contributions_active_reference` exist.
+
+Before deploying this account-recovery update, review and apply `migrations/2026-12-17-passwordless-account-recovery.sql` through the controlled Neon migration process. The Worker refuses to start its API when the new recovery table or required index is missing. The account-reset approval is bound to the browser session that submitted the request; keep that same browser open. Before approving, an administrator must independently verify the supporter's identity and record the verification method. No reset link, code or temporary password is issued. After approval, that browser receives a short-lived authenticated session and the supporter must create a new password immediately.
 
 Before deploying visitor monitoring, review and apply `migrations/2026-12-12-smartsupp-visitor-events.sql` through the controlled Neon migration process. The Worker deliberately refuses to report schema readiness when `visitor_events` is missing. Do not run production migrations without a verified backup and the intended database selected. The health endpoint reports schema readiness only after these checks succeed.
 
@@ -65,8 +68,8 @@ bun run deploy
 After deployment, verify:
 
 1. `/api/health` returns `ok: true`, `database: "PostgreSQL"`, and `schema: "ready"`.
-2. The home page, `/dashboard.html`, `/admin.html`, `/forgot-password.html` and `/reset-password.html` load.
-3. A test supporter can register, log in, log out, update settings and submit a support request.
+2. The home page, `/dashboard.html`, `/admin.html`, `/forgot-password.html`, `/set-password.html` and `/reset-password.html` load.
+3. A test supporter can register, log in, log out, update settings and submit a support request. Test account recovery in the same browser: request reset, approve from an admin session, confirm passwordless sign-in, and require a new password before dashboard access.
 4. An authorized admin can review a pending contribution, verify it once, reject another, and see both actions in the audit log.
 5. A pending or rejected contribution never increases the verified total.
 6. Session persistence works across separate requests and sessions expire as configured.
