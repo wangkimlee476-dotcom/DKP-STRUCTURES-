@@ -377,6 +377,68 @@ main.wrap{width:100%;max-width:1220px;margin-inline:auto;padding-inline:22px;box
   .section .card p{color:#405064!important}
 }
 
+
+/* Single source of truth for the DKP hero layout.
+   Desktop: fixed two-column composition. Mobile: text first, image below,
+   contained to the viewport with no horizontal overflow or forced page height. */
+.hero{
+  display:grid;
+  grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+  width:100%;
+  max-width:100%;
+  height:clamp(580px,64vw,760px);
+  min-height:0;
+  margin:0 auto;
+  padding:0;
+  overflow:hidden;
+  box-sizing:border-box;
+  border:0;
+  border-radius:0;
+  background:#062b20;
+  box-shadow:none;
+}
+.hero-copy{
+  position:relative;
+  z-index:2;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:flex-start;
+  min-width:0;
+  max-width:100%;
+  padding:clamp(28px,3.8vw,52px);
+  box-sizing:border-box;
+  background:linear-gradient(110deg,#062b20 0%,#062b20 82%,rgba(6,43,32,.96) 100%);
+}
+.hero-kicker{color:#f0d58e;font-weight:850;letter-spacing:.16em;line-height:1.5;font-size:clamp(16px,2vw,24px);margin:0 0 22px}
+.hero h1{font-size:clamp(44px,6vw,76px);line-height:1.02;letter-spacing:-.055em;margin:0 0 18px;color:#fff}
+.hero h2{font-size:clamp(20px,2.7vw,32px);line-height:1.3;color:#f0d58e;margin:0 0 24px;max-width:480px}
+.hero-mission{max-width:490px;margin:0 0 28px;color:#f0f3ef;font-size:clamp(15px,1.55vw,19px);line-height:1.58;overflow-wrap:anywhere}
+.hero-photo{position:relative;display:block;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;overflow:hidden;background:#082c22}
+.hero-photo img{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:none;object-fit:cover;object-position:center 42%;border:0;border-radius:0;box-shadow:none}
+.hero-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0}
+.hero-actions .btn,.hero-actions .ghost{min-width:145px;min-height:56px;border-radius:11px;font-size:16px}
+.hero-actions .ghost{background:#f7f7f4;color:#14263d}
+@media(max-width:760px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  main.wrap{width:100%;max-width:100%;padding:0}
+  .hero{grid-template-columns:minmax(0,1fr);width:100%;height:auto;min-height:0;margin:0;border-radius:0}
+  .hero-copy{width:100%;padding:32px 22px 28px}
+  .hero-kicker{font-size:17px;margin-bottom:20px}
+  .hero h1{font-size:clamp(44px,12vw,64px);margin-bottom:16px}
+  .hero h2{font-size:clamp(20px,5.5vw,27px);margin-bottom:20px}
+  .hero-mission{font-size:16px;line-height:1.55;margin-bottom:24px}
+  .hero-actions{width:100%;gap:10px}
+  .hero-actions .btn,.hero-actions .ghost{flex:1 1 0;min-width:0;min-height:54px;padding:12px 10px}
+  .hero-photo{width:100%;height:auto;aspect-ratio:16/9;min-height:0}
+  .hero-photo img{width:100%;height:100%;aspect-ratio:16/9;object-fit:cover;object-position:center 42%}
+  .section{padding:34px 22px}
+}
+@media(min-width:761px){
+  main.wrap{width:100%;max-width:1220px;padding:0 22px}
+  .hero{border-radius:0}
+}
+
 </style><!-- Smartsupp official visitor tracking code -->
 <script>
 var _smartsupp = _smartsupp || {};
@@ -414,7 +476,7 @@ window.smartsupp || (function(d) {
       <button class="ghost" type="button" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'});document.getElementById('registerTab').click()">Create Account</button>
     </div>
   </div>
-  <figure class="hero-photo"><img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1800&q=85" alt="Multidisciplinary construction and engineering team reviewing architectural blueprints together" width="1200" height="900" fetchpriority="high" decoding="async" loading="eager"></figure>
+  <figure class="hero-photo"><img src="/dkp-engineering-team.webp" alt="Multidisciplinary construction and engineering team reviewing architectural blueprints together" width="1200" height="900" fetchpriority="high" decoding="async" loading="eager"></figure>
 </section>
 <section id="about" class="section">
 <h2>What is DKP STRUCTURES?</h2>
