@@ -192,28 +192,28 @@ async function main() {
       body: { adminNote: "Synthetic integration test only; payment independently checked in test fixture." }
     });
     assert.equal(approved.response.status, 200, JSON.stringify(approved.data));
-    assert.equal(approved.data.status, "approved", "Approval must place the request in the approved-but-not-credited state.");
+    assert.equal(approved.data.status, "verified", "Accepting a supporter payment request must credit it immediately.");
+    assert.equal(Number(approved.data.creditedAmount), 125, "The accepted amount must be returned as the credited amount.");
 
     const dashboardAfterApproval = await request("/api/dashboard", { cookie: adminCookie });
-    assert.equal(Number(dashboardAfterApproval.data.verifiedTotal), 0, "Approval alone must not change the supporter balance.");
+    assert.equal(Number(dashboardAfterApproval.data.verifiedTotal), 125, "Accepting the payment request must immediately increase the supporter balance.");
 
-    const credited = await request(`/api/admin/contributions/${contributionId}/credit`, {
+    const secondApproval = await request(`/api/admin/contributions/${contributionId}/approve`, {
       method: "PATCH",
       cookie: adminCookie,
-      body: { adminNote: "Synthetic integration test only; separate credit action confirmed." }
+      body: { adminNote: "Attempt to accept and credit the same request twice." }
     });
-    assert.equal(credited.response.status, 200, JSON.stringify(credited.data));
-    assert.equal(credited.data.status, "verified", "The separate credit action must mark the approved contribution as credited.");
+    assert.equal(secondApproval.response.status, 409, "A contribution must not be accepted or credited twice.");
 
-    const secondCredit = await request(`/api/admin/contributions/${contributionId}/credit`, {
+    const separateCredit = await request(`/api/admin/contributions/${contributionId}/credit`, {
       method: "PATCH",
       cookie: adminCookie,
-      body: { adminNote: "Attempt to credit the same record a second time." }
+      body: { adminNote: "Attempt to separately credit an already credited request." }
     });
-    assert.equal(secondCredit.response.status, 409, "A contribution must not be credited twice.");
+    assert.equal(separateCredit.response.status, 409, "An already accepted and credited contribution cannot be credited again.");
 
     const dashboardAfter = await request("/api/dashboard", { cookie: adminCookie });
-    assert.equal(Number(dashboardAfter.data.verifiedTotal), 125, "Only the separately credited contribution must increase the total.");
+    assert.equal(Number(dashboardAfter.data.verifiedTotal), 125, "The supporter balance must remain unchanged after duplicate attempts.");
 
     const support = await request("/api/support-requests", {
       method: "POST",
@@ -233,7 +233,7 @@ async function main() {
     const afterLogout = await request("/api/admin/summary", { cookie: adminCookie });
     assert.equal(afterLogout.response.status, 401, "Logout must invalidate the authenticated session.");
 
-    console.log("DKP HTTP integration tests passed: registration, 20-point referral awards and history, admin referral totals, duplicate protection, supporter/admin authorization, pending-to-verified contribution lifecycle, one-time credit, support queue, audit log and logout.");
+    console.log("DKP HTTP integration tests passed: registration, 20-point referral awards and history, admin referral totals, duplicate protection, supporter/admin authorization, supporter payment request accepted-and-credited atomically, duplicate protection, support queue, audit log and logout.");
   } finally {
     // Remove only the synthetic accounts and their dependent test records.
     await db.query("DELETE FROM referrals WHERE referrer_user_id IN (SELECT id FROM users WHERE email = ANY($1::text[])) OR referred_user_id IN (SELECT id FROM users WHERE email = ANY($1::text[]))", [[supporterEmail, adminEmail, `referred-${suffix}@example.test`]]).catch(() => {});
