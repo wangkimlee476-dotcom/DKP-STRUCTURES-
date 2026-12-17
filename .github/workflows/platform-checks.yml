@@ -2,7 +2,7 @@ name: Platform checks
 
 on:
   pull_request:
-    branches: [main, feature/postgresql-migration, feature/cloudflare-workers, rebuild/clean-cloudflare-platform]
+    branches: [main, feature/postgresql-migration, feature/cloudflare-workers, rebuild/clean-cloudflare-platform, rebuild/professional-functional]
   push:
     branches:
       - main
@@ -11,6 +11,8 @@ on:
       - feature/cloudflare-workers
       - fix/smartsupp-support-payment-flow
       - rebuild/clean-cloudflare-platform
+      - rebuild/professional-functional
+      - feature/premium-admin-passwordless-recovery
 
 jobs:
   syntax:
