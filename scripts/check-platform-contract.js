@@ -9,19 +9,20 @@ const index = read("public/index.html");
 const admin = read("public/admin.html");
 const forgot = read("public/forgot-password.html");
 const reset = read("public/reset-password.html");
+const setPassword = read("public/set-password.html");
 const wrangler = read("wrangler.jsonc");
 const packageJson = JSON.parse(read("package.json"));
 const deployGuide = read("CLOUDFLARE_DEPLOY.md");
 const readinessChecklist = read("DEPLOYMENT_CHECKLIST.md");
 const routes = [...server.matchAll(/app\.(?:get|post|patch|put|delete)\(["']([^"']+)["']/g)].map(match => match[1]);
-const requiredRoutes = ["/api/dashboard","/api/profile/plan","/api/profile/target","/api/profile/settings","/api/profile/email","/api/profile/password","/api/password/forgot","/api/password/reset","/api/support-requests","/api/contributions/submit","/api/admin/summary","/api/admin/users","/api/admin/contributions","/api/admin/contributions/:id/verify","/api/admin/contributions/:id/reject","/api/admin/referrals","/api/webhooks/smartsupp","/api/admin/visitors"];
+const requiredRoutes = ["/api/dashboard","/api/profile/plan","/api/profile/target","/api/profile/settings","/api/profile/email","/api/profile/password","/api/password/forgot","/api/password/recovery-status","/api/password/recovery-session","/api/password/recovery-complete","/api/admin/password-recovery","/api/admin/password-recovery/:id/approve","/api/admin/password-recovery/:id/reject","/api/password/reset","/api/support-requests","/api/contributions/submit","/api/admin/summary","/api/admin/users","/api/admin/contributions","/api/admin/contributions/:id/verify","/api/admin/contributions/:id/reject","/api/admin/referrals","/api/webhooks/smartsupp","/api/admin/visitors"];
 for (const route of requiredRoutes) if (!routes.includes(route)) throw new Error("Missing server route: " + route);
 const requiredUi = [
   [dashboard,'api("/api/dashboard"'],[dashboard,'api("/api/profile/plan"'],[dashboard,'api("/api/profile/target"'],
   [dashboard,'api("/api/profile/settings"'],[dashboard,'api("/api/profile/email"'],[dashboard,'api("/api/profile/password"'],
   [dashboard,'id="copyId"'],[dashboard,'id="copyIdSettings"'],[dashboard,'id="avatarFile"'],[dashboard,'id="adminEntry"'],[dashboard,'id="saveProfile"'],[dashboard,'id="saveEmail"'],[dashboard,'id="savePassword"'],[dashboard,'id="confirmPassword"'],[dashboard,'value="ar"'],[dashboard,"Your support is entirely voluntary."],[dashboard,"Contributions do not currently provide ownership, guaranteed dividends or financial returns."],[dashboard,"may explore legally approved dividend arrangements"],[index,"potential dividend arrangements where permitted."],[index,"do not currently provide ownership, guaranteed dividends, financial returns, employment or entitlement to free construction services."],
   [index,'location.replace("/dashboard.html")'],[index,'href="/forgot-password.html"'],
-  [forgot,'/api/password/forgot'],[reset,'/api/password/reset'],[admin,'/api/admin/contributions']
+  [forgot,'/api/password/forgot'],[forgot,'Request Account Reset'],[forgot,'/api/password/recovery-status'],[setPassword,'/api/password/recovery-complete'],[setPassword,'requiresPasswordChange'],[admin,'/api/admin/password-recovery'],[admin,'Approve passwordless access'],[reset,'/api/password/reset'],[admin,'/api/admin/contributions']
 ];
 for (const [source,needle] of requiredUi) if (!source.includes(needle)) throw new Error("Missing UI/API contract: " + needle);
 if (admin.includes("$('create').onsubmit") || admin.includes('$("create").onsubmit')) throw new Error("Admin board must not bind a removed payment-creation form.");
@@ -43,6 +44,7 @@ if (!admin.includes("/api/admin/visitors") || !admin.includes("visitorSummary") 
 if (packageJson.scripts?.deploy !== "bunx wrangler@4.160.0 deploy" || packageJson.scripts?.preview !== "bunx wrangler@4.160.0 dev" || packageJson.scripts?.["deploy:check"] !== "bunx wrangler@4.160.0 deploy --dry-run") throw new Error("Deployment scripts must use wrangler deploy for production and wrangler dev for local preview.");
 if (deployGuide.includes("feature/cloudflare-workers") || !deployGuide.includes("rebuild/professional-functional") || !deployGuide.includes("npx wrangler@4.160.0 deploy")) throw new Error("Cloudflare deployment guide contains an outdated branch or deploy command.");
 if (!readinessChecklist.includes("does not automatically email a reset link") || !readinessChecklist.includes("Do not launch for real supporters")) throw new Error("Production checklist must disclose current password-recovery and launch-readiness limitations.");
+if (!server.includes("passwordless_recovery_requests") || !server.includes("session_hash") || !server.includes("mustChangePassword") || !admin.includes("same browser") || !forgot.includes("same browser") || !setPassword.includes("Create your new password")) throw new Error("Browser-bound admin-approved passwordless account recovery is incomplete.");
 if (!server.includes("referral_code") || !server.includes("CREATE TABLE IF NOT EXISTS referrals") || !server.includes("idx_users_referral_code")) throw new Error("Supporter referral schema and unique codes are missing.");
 if (!server.includes("DEFAULT 20 CHECK(points_awarded>=0)") || !server.includes("pointsPerRegistration:20")) throw new Error("Successful referral registrations must award exactly 20 points.");
 if (!index.includes('id="companyLanguageSelect"') || !index.includes('src="/language.js"') || !dashboard.includes('src="/language.js"')) throw new Error("Homepage and supporter dashboard must load the shared language selector and translation script.");

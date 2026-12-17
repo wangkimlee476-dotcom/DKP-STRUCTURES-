@@ -1,8 +1,9 @@
 name: Platform checks
+# Keep the premium admin and account-recovery branch under the same syntax and Worker bundle checks.
 
 on:
   pull_request:
-    branches: [main, feature/postgresql-migration, feature/cloudflare-workers, rebuild/clean-cloudflare-platform]
+    branches: [main, feature/postgresql-migration, feature/cloudflare-workers, rebuild/clean-cloudflare-platform, rebuild/professional-functional]
   push:
     branches:
       - main
@@ -11,6 +12,8 @@ on:
       - feature/cloudflare-workers
       - fix/smartsupp-support-payment-flow
       - rebuild/clean-cloudflare-platform
+      - rebuild/professional-functional
+      - feature/premium-admin-passwordless-recovery
 
 jobs:
   syntax:
@@ -30,11 +33,11 @@ jobs:
       - name: Check server and browser JavaScript syntax
         run: npm run check
       - name: Validate Cloudflare Worker bundle
-        if: github.ref == 'refs/heads/feature/cloudflare-workers' || github.head_ref == 'feature/cloudflare-workers' || github.ref == 'refs/heads/rebuild/clean-cloudflare-platform' || github.head_ref == 'rebuild/clean-cloudflare-platform'
+        if: github.ref == 'refs/heads/feature/cloudflare-workers' || github.head_ref == 'feature/cloudflare-workers' || github.ref == 'refs/heads/rebuild/clean-cloudflare-platform' || github.head_ref == 'rebuild/clean-cloudflare-platform' || github.ref == 'refs/heads/feature/premium-admin-passwordless-recovery' || github.head_ref == 'feature/premium-admin-passwordless-recovery' || github.ref == 'refs/heads/rebuild/professional-functional' || github.head_ref == 'rebuild/professional-functional'
         run: npx --yes wrangler@4 deploy --dry-run
 
       - name: Deploy production Worker
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/cloudflare-workers' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/cloudflare-workers' || github.ref == 'refs/heads/rebuild/professional-functional') && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
