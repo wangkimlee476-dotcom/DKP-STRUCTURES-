@@ -193,7 +193,7 @@ app.post("/api/password/forgot",rateLimit({windowMs:3600000,limit:5}),route(asyn
  const email=clean(req.body.email).toLowerCase();
  if(!emailOk(email))return res.status(400).json({error:"Enter the email address registered to your supporter account."});
  const u=(await pool.query("SELECT id FROM users WHERE email=$1 AND role='supporter'",[email])).rows[0];
- if(!u)return res.json({ok:true,message:"If this email belongs to a supporter account, an account-reset request has been recorded. Keep this same browser open and check for approval."});
+ if(!u){req.session.recoveryRequestId=0;req.session.cookie.maxAge=2*60*60*1000;await new Promise((resolve,reject)=>req.session.save(error=>error?reject(error):resolve()));return res.json({ok:true,message:"If this email belongs to a supporter account, an account-reset request has been recorded. Keep this same browser open and check for approval."});}
  const browserHash=crypto.createHash("sha256").update(String(req.sessionID)).digest("hex");
  const client=await pool.connect();let requestId;
  try{
@@ -211,6 +211,7 @@ app.post("/api/password/forgot",rateLimit({windowMs:3600000,limit:5}),route(asyn
 }));
 app.get("/api/password/recovery-status",rateLimit({windowMs:60000,limit:60}),route(async(req,res)=>{
  const requestId=Number(req.session.recoveryRequestId);
+ if(requestId===0)return res.json({status:"pending",message:"If your account exists, your request is awaiting administrator review."});
  if(!Number.isSafeInteger(requestId)||requestId<1)return res.status(404).json({error:"No active account-reset request was found in this browser."});
  const client=await pool.connect();let request;
  try{
