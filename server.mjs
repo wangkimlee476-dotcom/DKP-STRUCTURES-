@@ -37,8 +37,9 @@ const levelFor=n=>levels.find(x=>n>=x[1]&&n<=x[2])?.[0]||"Basic";
 const publicUser=u=>({id:u.id,supporterId:u.supporter_id,name:u.full_name,email:u.email,country:u.country,role:u.role,personalTarget:Number(u.personal_target||0),selectedPlan:u.selected_plan||"Basic",selectedAmount:Number(u.selected_amount||100),language:u.language||"en",theme:u.theme||"light",avatarData:u.avatar_data||null,createdAt:u.created_at});
 const totalFor=async id=>Number((await pool.query("SELECT COALESCE(SUM(amount),0) total FROM contributions WHERE user_id=$1 AND status='verified'",[id])).rows[0].total);
 function establish(req,res,status,payload,id){req.session.regenerate(err=>{if(err)return res.status(500).json({error:"Could not start session."});req.session.userId=id;req.session.save(e=>e?res.status(500).json({error:"Could not save login session."}):res.status(status).json(payload));});}
-function auth(req,res,next){if(!req.session.userId)return res.status(401).json({error:"Please sign in first."});next();}
-const admin=route(async(req,res,next)=>{if(!req.session.userId)return res.status(401).json({error:"Please sign in first."});const r=await pool.query("SELECT role FROM users WHERE id=$1",[req.session.userId]);if(r.rows[0]?.role!=="admin")return res.status(403).json({error:"Administrator access required."});next();});
+function authSession(req,res,next){if(!req.session.userId)return res.status(401).json({error:"Please sign in first."});next();}
+function auth(req,res,next){if(!req.session.userId)return res.status(401).json({error:"Please sign in first."});if(req.session.mustChangePassword)return res.status(403).json({error:"Create a new password before continuing.",code:"password_change_required"});next();}
+const admin=route(async(req,res,next)=>{if(!req.session.userId)return res.status(401).json({error:"Please sign in first."});if(req.session.mustChangePassword)return res.status(403).json({error:"Create a new password before continuing."});const r=await pool.query("SELECT role FROM users WHERE id=$1",[req.session.userId]);if(r.rows[0]?.role!=="admin")return res.status(403).json({error:"Administrator access required."});next();});
 app.disable("x-powered-by");app.set("trust proxy",1);app.use(helmet({contentSecurityPolicy:false}));
 /*
  * Avoid Express/body-parser's iconv-lite -> raw-body -> node:stream import
