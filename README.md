@@ -9,7 +9,7 @@ Node.js + Express application with a Cloudflare Workers adapter and PostgreSQL-b
 - Personal targets and recognition levels based on independently verified contributions.
 - Supporter profile/settings and contribution submission for manual review.
 - Customer-support request submission and admin review.
-- Admin board at `/admin.html` for pending contribution records, one-time verification/rejection and audit logs.
+- Premium banking-style admin board at `/admin.html` for supporter search, quick pending-payment entry, one-time verification/rejection, account-reset approvals, visitor activity and audit logs.
 - Smartsupp widget integration and email/support-form fallbacks.
 - Signed, timestamp-bounded and idempotent Smartsupp visitor webhooks, with a restricted admin visitor-activity panel.
 - A proposed community-housing mission with an explicit pre-launch disclosure; no housing donations are accepted until legal and financial controls are verified.
@@ -20,9 +20,9 @@ Node.js + Express application with a Cloudflare Workers adapter and PostgreSQL-b
 - Contributions are voluntary. Recognition levels do not create shares, ownership, loans, deposits, guaranteed returns or other promised benefits.
 - Do not accept real contributions or sensitive personal information until legal review, email verification, secure password recovery, CSRF/security review, backups and restore testing are complete.
 - Public registration creates supporter accounts only; it cannot grant administrator privileges.
-- Current password recovery is not automatic email delivery: a request is recorded for the support team, and an administrator can generate a one-time reset link for delivery to the verified account email. Do not describe this as fully automated until a verified email provider workflow is implemented and tested.
+- Account recovery uses a browser-bound request. The supporter submits the request in a browser, an administrator independently verifies identity and approves it, and that same browser is granted a short-lived passwordless session. The supporter must create a new password before accessing the portal. No reset link, code or temporary password is sent. This flow requires the `passwordless_recovery_requests` migration and same-browser end-to-end testing.
 - Support requests are stored in the admin board; automatic email notifications are not currently implemented.
-- The Cloudflare Worker checks for a pre-provisioned PostgreSQL schema and required indexes at startup. It does not create or migrate the production schema on live requests.
+- The Cloudflare Worker checks for a pre-provisioned PostgreSQL schema and required indexes at startup, including `passwordless_recovery_requests`. It does not create or migrate the production schema on live requests.
 - The non-Worker Node runtime can create/update its PostgreSQL schema on startup. Do not confuse that local/server behavior with Cloudflare production behavior.
 - This code does not copy records from an existing SQLite database or another deployment. If real records exist, export, reconcile, back up and verify them before switching production. Do not delete the old database until the import is independently checked.
 
