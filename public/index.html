@@ -439,6 +439,94 @@ main.wrap{width:100%;max-width:1220px;margin-inline:auto;padding-inline:22px;box
   .hero{border-radius:0}
 }
 
+/* Hero composition repair: keep the engineering portrait blended behind the copy.
+   The hero remains one fixed frame; no image strip is added below the action buttons. */
+.hero{
+  position:relative;
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:clamp(580px,64vw,760px);
+  min-height:0;
+  overflow:hidden;
+  isolation:isolate;
+  background:#062b20;
+}
+.hero-photo{
+  position:absolute;
+  z-index:0;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  padding:0;
+  overflow:hidden;
+  background:#062b20;
+}
+.hero-photo img{
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  object-fit:cover;
+  object-position:center 38%;
+}
+.hero-photo:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(90deg,#062b20 0%,rgba(6,43,32,.98) 27%,rgba(6,43,32,.82) 43%,rgba(6,43,32,.18) 68%,rgba(6,43,32,0) 100%);
+}
+.hero-copy{
+  position:relative;
+  z-index:2;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  width:56%;
+  height:100%;
+  min-width:0;
+  padding:clamp(28px,3.8vw,52px);
+  background:linear-gradient(90deg,#062b20 0%,rgba(6,43,32,.98) 62%,rgba(6,43,32,.78) 82%,rgba(6,43,32,0) 100%);
+}
+.hero h1,.hero h2,.hero-kicker,.hero-mission,.hero-actions{position:relative;z-index:3}
+.hero-mission{max-width:490px}
+.hero-actions{width:auto}
+@media(max-width:760px){
+  .hero{
+    display:block;
+    width:100%;
+    height:clamp(700px,calc(100svh - 105px),820px);
+    min-height:700px;
+    margin:0;
+  }
+  .hero-photo{position:absolute;inset:0;width:100%;height:100%}
+  .hero-photo img{width:100%;height:100%;object-fit:cover;object-position:58% center}
+  .hero-photo:after{
+    background:linear-gradient(90deg,#062b20 0%,rgba(6,43,32,.97) 34%,rgba(6,43,32,.78) 53%,rgba(6,43,32,.16) 100%),
+               linear-gradient(0deg,rgba(6,20,16,.22),transparent 42%);
+  }
+  .hero-copy{
+    width:68%;
+    height:100%;
+    padding:30px 12px 28px 22px;
+    justify-content:center;
+    background:linear-gradient(90deg,#062b20 0%,rgba(6,43,32,.96) 60%,rgba(6,43,32,.68) 84%,rgba(6,43,32,0) 100%);
+  }
+  .hero-kicker{font-size:clamp(14px,4vw,17px);letter-spacing:.13em;margin-bottom:16px}
+  .hero h1{font-size:clamp(38px,10vw,54px);line-height:1.02;margin-bottom:14px}
+  .hero h2{font-size:clamp(17px,4.6vw,23px);line-height:1.28;margin-bottom:16px}
+  .hero-mission{font-size:clamp(13px,3.45vw,16px);line-height:1.48;margin-bottom:20px;overflow-wrap:normal}
+  .hero-actions{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:9px}
+  .hero-actions .btn,.hero-actions .ghost{width:100%;min-width:0;min-height:48px;padding:10px 8px;font-size:14px}
+}
+@media(max-width:380px){
+  .hero-copy{width:72%;padding-left:18px;padding-right:8px}
+  .hero-mission{font-size:13px}
+}
 </style><!-- Smartsupp official visitor tracking code -->
 <script>
 var _smartsupp = _smartsupp || {};
