@@ -246,6 +246,28 @@ footer{background:#14251f;border-top:1px solid #b99a62;color:#eae8df}
 .engineering-team-hero figcaption{margin-top:10px;color:#e6d3ad;font-size:14px;line-height:1.5;text-align:center}
 @media(max-width:700px){.engineering-team-hero{margin:22px 0}.engineering-team-hero img{border-radius:12px;max-height:none}.engineering-team-hero figcaption{font-size:12px;padding:0 6px}}
 
+
+/* Reference-matched DKP homepage hero: full-bleed team image with left-side brand copy */
+:root{--g:#062b20;--gold:#e4bd67}
+body{background:#062b20;color:#f7f8f5}
+.top{background:#062b20;color:#fff;box-shadow:none;border-bottom:1px solid #ffffff16}
+.brand{font-size:clamp(20px,3vw,30px);letter-spacing:.12em}
+.nav{min-height:88px}
+.links{gap:clamp(10px,2.4vw,30px)}
+.links a{font-size:15px}
+main.wrap{max-width:none;padding:0}
+.hero{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:center;flex-direction:column;min-height:clamp(570px,67vw,820px);margin:0;padding:36px clamp(24px,4.4vw,58px);border-radius:0;box-shadow:none;overflow:hidden;background-image:linear-gradient(90deg,rgba(2,27,20,.96) 0%,rgba(2,27,20,.82) 31%,rgba(2,27,20,.28) 61%,rgba(2,27,20,.05) 100%),linear-gradient(0deg,rgba(2,27,20,.15),rgba(2,27,20,.08)),url('/dkp-engineering-team.webp');background-size:cover;background-position:center 42%}
+.hero-copy{position:relative;z-index:1;max-width:510px}
+.hero-kicker{display:block;color:#f0d58e;font-weight:850;letter-spacing:.18em;line-height:1.55;font-size:clamp(17px,2.4vw,26px);margin-bottom:20px}
+.hero h1{font-size:clamp(48px,7vw,82px);line-height:.98;letter-spacing:-.055em;margin:0 0 16px;color:#fff}
+.hero h2{font-size:clamp(22px,3.2vw,34px);line-height:1.35;color:#f0d58e;margin:0;max-width:470px}
+.hero-intro{background:#062b20;color:#f3f5f1;padding:8px clamp(24px,4.8vw,64px) 42px}
+.hero-intro p{max-width:1100px;margin:0 auto 28px;font-size:clamp(18px,2.5vw,27px);line-height:1.55;color:#f0f3ef}
+.hero-actions{max-width:1100px;margin:0 auto;align-items:center}
+.hero-actions .btn,.hero-actions .ghost{min-width:190px;min-height:58px;border-radius:12px;font-size:18px}
+.hero-actions .ghost{background:#f7f7f4;color:#14263d}
+@media(max-width:700px){.nav{align-items:flex-start;flex-direction:column;padding-top:18px;padding-bottom:16px}.links{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:8px}.hero{min-height:650px;background-position:58% center;padding-top:32px}.hero-copy{max-width:88%}.hero h1{font-size:clamp(46px,13vw,68px)}.hero-intro{padding-top:18px}.hero-actions .btn,.hero-actions .ghost{min-width:145px;flex:1}}
+
 </style>
 <style id="dkp-language-style">.dkp-language-select{max-width:190px;min-width:132px;padding:8px 10px;border:1px solid #c5a46d;border-radius:9px;background:#fff;color:#14263d;font:600 13px system-ui;z-index:10001}.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}body{top:0!important}#google_translate_element{display:none!important}@media(max-width:700px){.dkp-language-select{max-width:150px;min-width:120px;margin:6px 0}}</style><!-- Smartsupp official visitor tracking code -->
 <script>
@@ -273,18 +295,20 @@ window.smartsupp || (function(d) {
 </header>
 
 <main class="wrap">
-<section class="hero" id="home">
-<span style="color:#f0d58e;font-weight:800;letter-spacing:.18em">A VISION WE CAN BUILD TOGETHER</span>
-<h1>DKP STRUCTURES</h1><h2>Luxury Apartments for the Homeless Worldwide.</h2>
-<p>Our long-term mission is to develop luxury apartments and dignified homes for people experiencing homelessness around the world. We are at the beginning of this journey; no housing projects are currently being offered or promised.</p>
-  <figure class="engineering-team-hero">
-    <img src="/dkp-engineering-team.webp" alt="DKP STRUCTURES founder with a multidisciplinary team of engineers reviewing architectural plans and an apartment development model" loading="eager" fetchpriority="high" decoding="async">
-    <figcaption>One team. Many engineering disciplines. A shared vision for dignified homes worldwide.</figcaption>
-  </figure>
-<div class="row" style="display:flex;gap:12px;flex-wrap:wrap">
-<button class="btn" type="button" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'});document.getElementById('loginTab').click()">Login</button>
-<button class="ghost" type="button" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'});document.getElementById('registerTab').click()">Create Account</button>
-</div></section>
+<section class="hero" id="home" aria-label="DKP STRUCTURES introduction">
+  <div class="hero-copy">
+    <span class="hero-kicker">A VISION WE CAN BUILD<br>TOGETHER</span>
+    <h1>DKP<br>STRUCTURES</h1>
+    <h2>Luxury Apartments for the<br>Homeless Worldwide.</h2>
+  </div>
+</section>
+<section class="hero-intro" aria-label="Our mission">
+  <p>Our long-term mission is to develop luxury apartments and dignified homes for people experiencing homelessness around the world. We are at the beginning of this journey; no housing projects are currently being offered or promised.</p>
+  <div class="row hero-actions" style="display:flex;gap:12px;flex-wrap:wrap">
+    <button class="btn" type="button" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'});document.getElementById('loginTab').click()">Login</button>
+    <button class="ghost" type="button" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'});document.getElementById('registerTab').click()">Create Account</button>
+  </div>
+</section>
 <section id="about" class="section">
 <h2>What is DKP STRUCTURES?</h2>
 <p>DKP STRUCTURES is a company we are working to build in construction, structural design and property development. Our goal is to deliver useful building projects and create opportunities as we grow.</p>
