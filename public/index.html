@@ -357,6 +357,26 @@ main.wrap{width:100%;max-width:1220px;margin-inline:auto;padding-inline:22px;box
 }
 @media(min-width:761px){.hero-photo{height:100%}.hero-photo img{height:100%}}
 
+
+/* Targeted visual repair: readable cards and stable hero sizing. */
+.section .card,
+.section .photo-card{color:#182536;background:#fff}
+.section .card h3,
+.section .photo-card h3{color:#14263d}
+.section .card p,
+.section .photo-card p{color:#405064!important}
+.section .card .muted,
+.section .photo-card .muted{color:#657383!important}
+.hero-photo{min-width:0;min-height:0;background:#082c22}
+.hero-photo img{display:block;width:100%;height:100%;max-width:100%;object-fit:cover;object-position:center 42%}
+@media(max-width:760px){
+  .hero{width:100%;max-width:100%;grid-template-columns:minmax(0,1fr);height:auto;min-height:0}
+  .hero-copy{min-width:0}
+  .hero-photo{width:100%;height:auto;aspect-ratio:16/9;min-height:0}
+  .hero-photo img{width:100%;height:100%;aspect-ratio:16/9;object-fit:cover}
+  .section .card p{color:#405064!important}
+}
+
 </style><!-- Smartsupp official visitor tracking code -->
 <script>
 var _smartsupp = _smartsupp || {};
@@ -394,7 +414,7 @@ window.smartsupp || (function(d) {
       <button class="ghost" type="button" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'});document.getElementById('registerTab').click()">Create Account</button>
     </div>
   </div>
-  <figure class="hero-photo"><img src="https://buildercoms.com/assets/hero-teams-BUZ3GEm2.webp" alt="Multidisciplinary construction and engineering team reviewing architectural blueprints together" width="1200" height="900" fetchpriority="high" decoding="async" loading="eager"></figure>
+  <figure class="hero-photo"><img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1800&q=85" alt="Multidisciplinary construction and engineering team reviewing architectural blueprints together" width="1200" height="900" fetchpriority="high" decoding="async" loading="eager"></figure>
 </section>
 <section id="about" class="section">
 <h2>What is DKP STRUCTURES?</h2>
